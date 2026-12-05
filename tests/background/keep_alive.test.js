@@ -4,8 +4,9 @@
  * Chrome ends an MV3 service worker after about 30 s without an event or an extension API call;
  * a pending fetch counts as neither. A phrase check against a self-hosted model that sleeps when
  * idle takes 85-100 s to wake, so the worker was ended mid-request and the page showed Chrome's
- * own "The message port closed before a response was received." These run the REAL background.js
- * and content.js in a sandbox, with timers the test drives, so no test waits for real seconds.
+ * own "The message port closed before a response was received." These run the REAL worker (the
+ * KeepAlive it wraps slow requests in) and content script in a sandbox, with timers the test
+ * drives, so no test waits for real seconds.
  *
  * Plain Node with `assert`, like the other test files.
  */
@@ -17,7 +18,8 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const SRC = path.join(__dirname, '..', 'src');
+const SRC = path.join(__dirname, '..', '..', 'src');
+const WORKER_DIR = path.join(SRC, 'background');
 
 /** Load the real worker with a mock chrome, a fetch the test resolves, and manual intervals. */
 function worker() {
@@ -61,13 +63,14 @@ function worker() {
     fetch() { return new Promise((resolve) => pending.push(resolve)); },
   };
   sandbox.globalThis = sandbox;
+  // Paths relative to the worker file, as a service worker resolves them.
   sandbox.importScripts = (...names) => {
     for (const name of names) {
-      vm.runInContext(fs.readFileSync(path.join(SRC, name), 'utf8'), sandbox);
+      vm.runInContext(fs.readFileSync(path.join(WORKER_DIR, name), 'utf8'), sandbox);
     }
   };
   vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(SRC, 'background.js'), 'utf8'), sandbox);
+  vm.runInContext(fs.readFileSync(path.join(WORKER_DIR, 'worker.js'), 'utf8'), sandbox);
   return {
     clipper: sandbox.self.OmniaClipper,
     intervals,
@@ -82,7 +85,7 @@ function worker() {
 
 const tick = () => new Promise((r) => setImmediate(r));
 
-/** A fetch answer shaped like the slice of Response that shared.js uses. */
+/** A fetch answer shaped like the slice of Response that OmniaClient uses. */
 const ok = (body) => ({ok: true, status: 200, json: async () => body});
 
 const tests = [];
@@ -124,7 +127,8 @@ test('a failed request stops the beat too', async () => {
 test('a check allows for a model that has to wake up first', () => {
   const {clipper} = worker();
   // A self-hosted model that sleeps when idle takes 85-100 s to start, before it answers.
-  assert.ok(clipper.CHECK_TIMEOUT_MS >= 150000, `CHECK_TIMEOUT_MS is ${clipper.CHECK_TIMEOUT_MS}`);
+  const budget = clipper.OmniaClient.CHECK_TIMEOUT_MS;
+  assert.ok(budget >= 150000, `CHECK_TIMEOUT_MS is ${budget}`);
 });
 
 test("the page never shows Chrome's raw port-closed text", () => {
@@ -163,7 +167,7 @@ test('a save is not wrapped: it gives up inside the idle window anyway', async (
   w.send({type: 'omnia-save-check', text: 'a phrase', mode: 'written'});
   await tick();
   assert.strictEqual(w.intervals.size, 0);
-  assert.ok(w.clipper.SAVE_TIMEOUT_MS < 30000);
+  assert.ok(w.clipper.OmniaClient.SAVE_TIMEOUT_MS < 30000);
 });
 
 (async () => {

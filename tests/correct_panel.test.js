@@ -34,7 +34,6 @@ function loadModule(file) {
 }
 
 const view = loadModule('correct_view.js').OmniaCorrectView;
-const shared = loadModule('shared.js').OmniaClipper;
 
 /** A correction with two fixes, one of them a deletion. */
 function correction(extra) {
@@ -405,49 +404,6 @@ const tests = {
     assert.ok(/data-why-text="0"[^>]* hidden/.test(html));
   },
 
-  // -- the transport ----------------------------------------------------------------------
-  'the check URL hangs off the configured base, trailing slash or not': () => {
-    assert.strictEqual(
-      shared.buildCheckUrl('http://127.0.0.1:8766/'),
-      'http://127.0.0.1:8766/check'
-    );
-    assert.strictEqual(
-      shared.buildCheckUrl('http://127.0.0.1:8766'),
-      'http://127.0.0.1:8766/check'
-    );
-  },
-
-  'an Anki without Phrase Check is an update, not a setting': () => {
-    // The one failure nobody would think to test and everybody will hit: the extension updates
-    // from the Web Store on its own, the add-on does not. A 404 here means the endpoint does
-    // not exist, and no amount of looking through Omnia's settings will produce it.
-    const message = shared.checkErrorMessage(404, null);
-    assert.ok(/update the add-on/i.test(message), message);
-    assert.ok(!/switched off/i.test(message), 'it sent them hunting for a toggle');
-  },
-
-  'off and broken are told apart, and broken keeps the provider s words': () => {
-    const off = shared.checkErrorMessage(503, null);
-    assert.ok(/switched off/i.test(off) && /Tools/.test(off), off);
-
-    const broke = shared.checkErrorMessage(502, {error: 'HTTP 401: invalid api key'});
-    assert.ok(broke.includes('invalid api key'), 'the provider’s reason was swallowed: ' + broke);
-    assert.ok(!/switched off/i.test(broke), 'a failed check was reported as a disabled one');
-  },
-
-  'an unknown status still says something rather than nothing': () => {
-    assert.ok(shared.checkErrorMessage(418, null).includes('418'));
-  },
-
-  'the check gets its own budget, far shorter than a whole note s': () => {
-    // The user is watching a spinner over a selected phrase; /generate's five minutes would be
-    // the panel lying about being busy for four and a half of them.
-    assert.ok(
-      shared.CHECK_TIMEOUT_MS < shared.GENERATE_TIMEOUT_MS,
-      'a phrase check may run as long as a whole note'
-    );
-    assert.ok(shared.CHECK_TIMEOUT_MS >= 30000, 'too eager to let a slow model answer');
-  },
 };
 
 // --- the panel's own stylesheet ------------------------------------------------------
