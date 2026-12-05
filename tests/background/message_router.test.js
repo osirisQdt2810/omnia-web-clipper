@@ -1,10 +1,11 @@
 /**
  * @fileoverview The panel's requests, as the SERVICE WORKER actually makes them.
  *
- * Plain Node with `assert`, like the other two test files. background.js is evaluated as
- * SOURCE in a sandbox because a service worker is not importable -- its work happens at top
- * level -- and running the real file is what makes this meaningful: it catches the branch
- * being edited out, which a re-implementation in the test could not.
+ * Plain Node with `assert`, like the other test files. The worker (src/background/worker.js and
+ * the classes it importScripts, MessageRouter among them) is evaluated as SOURCE in a sandbox
+ * because a service worker is not importable -- its work happens at top level -- and running the
+ * real files is what makes this meaningful: it catches the branch being edited out, which a
+ * re-implementation in the test could not.
  *
  * Why the worker at all: a page-context fetch to 127.0.0.1 carries an `Origin` header, and the
  * add-on refuses those on /generate by design (that endpoint mutates notes and spends the
@@ -19,10 +20,10 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const SRC = path.join(__dirname, '..', 'src');
+const WORKER_DIR = path.join(__dirname, '..', '..', 'src', 'background');
 const SEND_TIMEOUT_MS = 2000;
 
-/** A fetch answer shaped like the slice of Response that shared.js uses. */
+/** A fetch answer shaped like the slice of Response that the clients use. */
 function jsonResponse(status, body) {
   return {
     ok: status >= 200 && status < 300,
@@ -38,7 +39,7 @@ function jsonResponse(status, body) {
 }
 
 /**
- * Load background.js (and, for real, the shared.js it imports) with a mock `chrome`.
+ * Load the worker (and, for real, every script it imports) with a mock `chrome`.
  *
  * Both storage areas are modelled and every write to either is recorded, so a test can tell
  * "written to the right place" from "written wherever".
@@ -103,12 +104,12 @@ function runWorker(options) {
     console: console,
     setTimeout: setTimeout,
     clearTimeout: clearTimeout,
-    // The worker keeps itself alive during a slow request (background.js::keepAliveWhile).
+    // The worker keeps itself alive during a slow request (KeepAlive).
     setInterval: setInterval,
     clearInterval: clearInterval,
     URL: URL,
     URLSearchParams: URLSearchParams,
-    // requestGenerate budgets a /generate the way the desktop clipper does, and needs a real
+    // OmniaClient budgets a /generate the way the desktop clipper does, and needs a real
     // AbortController to do it.
     AbortController: AbortController,
     Date: Date,
@@ -118,21 +119,22 @@ function runWorker(options) {
     },
   };
   sandbox.globalThis = sandbox;
-  // The real importScripts, so shared.js is the one under test rather than a stand-in.
+  // The real importScripts, so the imported classes are the ones under test rather than
+  // stand-ins. Paths are relative to the worker file, as a service worker resolves them.
   sandbox.importScripts = function () {
     for (let i = 0; i < arguments.length; i += 1) {
-      vm.runInContext(fs.readFileSync(path.join(SRC, arguments[i]), 'utf8'), sandbox);
+      vm.runInContext(fs.readFileSync(path.join(WORKER_DIR, arguments[i]), 'utf8'), sandbox);
     }
   };
   vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(SRC, 'background.js'), 'utf8'), sandbox);
-  assert.strictEqual(listeners.length, 1, 'background.js must register its message handler');
+  vm.runInContext(fs.readFileSync(path.join(WORKER_DIR, 'worker.js'), 'utf8'), sandbox);
+  assert.strictEqual(listeners.length, 1, 'the worker must register its message handler');
 
   return {
     requests: requests,
     writes: writes,
     storage: {sync: stored, local: localStored},
-    // The real shared.js the worker imported, for the settings half that no message reaches.
+    // The real namespace the worker imported, for the settings half that no message reaches.
     clipper: sandbox.self.OmniaClipper,
     send: function (message) {
       return new Promise(function (resolve, reject) {

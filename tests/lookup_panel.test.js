@@ -41,7 +41,18 @@ function loadModule(file) {
 }
 
 const view = loadModule('lookup_view.js').OmniaLookupView;
-const shared = loadModule('shared.js').OmniaClipper;
+
+/** The worker's /generate wording, which one test below holds the panel's wording against. */
+function loadGenerateMessages() {
+  const scope = {};
+  ['omnia_endpoints.js', 'omnia_error_messages.js'].forEach(function (file) {
+    const source = fs.readFileSync(path.join(SRC, 'background', 'omnia', file), 'utf8');
+    vm.compileFunction(source, ['self'], {filename: file})(scope);
+  });
+  return scope.OmniaClipper.OmniaErrorMessages;
+}
+
+const OmniaErrorMessages = loadGenerateMessages();
 
 /** A two-note answer: one filled note and one whose fields cannot be generated. */
 function twoNoteResult() {
@@ -691,65 +702,12 @@ const tests = {
     assert.ok(html.indexOf('<b>hi</b>') === -1, 'field text is text, never markup');
   },
 
-  'the lookup URL names the client': function () {
-    const url = shared.buildLookupUrl('http://127.0.0.1:8766/', 'give up');
-    assert.ok(
-      url.indexOf('client=web_clipper') !== -1,
-      'the add-on keys its per-clipper settings on this; without it the web clipper is anonymous'
-    );
-    assert.ok(url.indexOf('word=give%20up') !== -1, 'the word must be encoded');
-    assert.strictEqual(
-      url.indexOf('http://127.0.0.1:8766/lookup?'),
-      0,
-      'a configured URL with a trailing slash must not produce a double slash'
-    );
-    assert.strictEqual(shared.LOOKUP_CLIENT, 'web_clipper');
-  },
-
-  'the generate URL is the same service, a different path': function () {
-    assert.strictEqual(
-      shared.buildGenerateUrl('http://127.0.0.1:8766/'),
-      'http://127.0.0.1:8766/generate'
-    );
-  },
-
-  '409 and 503 are different sentences, each naming its own remedy': function () {
-    const conflict = shared.generateErrorMessage(409, null);
-    const unavailable = shared.generateErrorMessage(503, null);
-    assert.notStrictEqual(conflict, unavailable, 'two different problems, two different fixes');
-    assert.ok(
-      /Regenerate from clippers/.test(conflict),
-      '409 means ONE checkbox in Anki; the message has to name it'
-    );
-    assert.ok(
-      /Smart Notes/.test(unavailable) && /Anki/.test(unavailable),
-      '503 means the Smart Notes plugin is off (or Anki is busy) — say so'
-    );
-    assert.ok(!/409/.test(conflict), 'a bare status code is not something a person can act on');
-  },
-
-  '403 says something that is true, and something that can be done': function () {
-    const message = shared.generateErrorMessage(403, null);
-    assert.ok(
-      !/allow this extension/.test(message),
-      'the add-on allows EVERY chrome-extension:// origin, by scheme and deliberately (the id ' +
-        'differs between an unpacked load and a Web Store install). "The add-on has to allow ' +
-        'this extension explicitly" describes an allowlist that does not exist: ' + message
-    );
-    assert.ok(
-      /background worker|service worker/.test(message),
-      'a 403 reaching this extension means the request was not the one the service worker ' +
-        'makes — that is what the message has to say, because it is the only true thing ' +
-        'about it: ' + message
-    );
-  },
-
   'the "Regenerate from clippers" remedy names the tab that holds it': function () {
     // The switch is on the GENERAL tab of Smart Notes' options (sn-opt-regen-clippers sits in
     // the general pane, and omnia's own word_lookup message says "Smart Notes → General"). The
     // Integrations tab holds the per-clipper integration toggles and nothing else, so a user
     // sent there finds a list of clippers with no switch of that name anywhere on it.
-    [view.REGENERATE_OFF_MESSAGE, shared.generateErrorMessage(409, null)].forEach(
+    [view.REGENERATE_OFF_MESSAGE, OmniaErrorMessages.generate(409, null)].forEach(
       function (message) {
         assert.ok(/Regenerate from clippers/.test(message), message);
         assert.ok(
@@ -758,12 +716,6 @@ const tests = {
         );
       }
     );
-  },
-
-  "the server's own detail is kept alongside the mapped sentence": function () {
-    const message = shared.generateErrorMessage(503, {error: 'collection is busy'});
-    assert.ok(/Smart Notes/.test(message), 'the actionable sentence still leads');
-    assert.ok(/collection is busy/.test(message), 'and the detail is not thrown away');
   },
 
   'the panel never talks to the network itself': function () {

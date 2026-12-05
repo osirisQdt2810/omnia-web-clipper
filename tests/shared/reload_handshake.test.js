@@ -2,12 +2,15 @@
  * @fileoverview The Omnia "Reload" handshake, exercised with a mock `chrome`.
  *
  * This repo carries no test framework and this file deliberately adds none: it is plain Node
- * with `assert`, run by the same CI job that already syntax-checks `src/*.js`.
+ * with `assert`, run by the same CI job that already syntax-checks every file under `src/`.
  *
- * Both halves are evaluated as SOURCE in a sandbox rather than imported, because neither is
- * importable: options.js wraps itself in an IIFE and background.js is a service worker whose
- * work happens at top level. Running the real file is also what makes the test meaningful --
- * it catches the handshake being edited out, which a re-implementation in the test could not.
+ * The protocol lives in src/shared/reload_handshake.js and has two halves: the options page asks
+ * (pages/options/reload_request.js) and the service worker answers (background/lifecycle/
+ * reload_resume.js). Both are evaluated as SOURCE in a sandbox rather than imported, because
+ * neither is importable: the page's scripts are classic scripts that start themselves, and the
+ * worker is a service worker whose work happens at top level. Running the real files is also
+ * what makes the test meaningful -- it catches the handshake being edited out, which a
+ * re-implementation in the test could not.
  */
 
 'use strict';
@@ -17,15 +20,44 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const SRC = path.join(__dirname, '..', 'src');
+const SRC = path.join(__dirname, '..', '..', 'src');
+const WORKER_DIR = path.join(SRC, 'background');
+const MANIFEST = JSON.parse(fs.readFileSync(path.join(SRC, '..', 'manifest.json'), 'utf8'));
 const REOPEN_KEY = 'omniaReopenOptionsAfterReload';
 const TTL_MS = 30000;
 
-/** The slice of shared.js both halves destructure. Loaded for real below. */
+/** The shared classes, as the pages' <script src="shared/..."> tags load them. */
+const SHARED_FILES = ['settings_store.js', 'anki_connect_client.js', 'reload_handshake.js'];
+
+/**
+ * The scripts options.html loads, in its order, relative to src/.
+ * @return {!Array<string>}
+ */
+function optionsScripts() {
+  const html = fs.readFileSync(path.join(SRC, 'options.html'), 'utf8');
+  const found = [];
+  const pattern = /<script src="([^"]+)"><\/script>/g;
+  let match;
+  while ((match = pattern.exec(html)) !== null) {
+    found.push(match[1]);
+  }
+  return found;
+}
+
+/** Every .js file under `dir`, relative to src/. */
+function sourceFiles(dir) {
+  return fs.readdirSync(dir, {withFileTypes: true}).flatMap(function (entry) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(full);
+    return entry.name.endsWith('.js') ? [path.relative(SRC, full)] : [];
+  });
+}
+
+/** The shared namespace both halves read. Loaded for real below. */
 function sharedExports() {
-  // A function loaded here keeps THIS sandbox's globals, not the caller's, so anything shared.js
-  // reaches for at call time has to be here -- a missing global does not throw at load, it
-  // throws (or quietly reads as absent) at the moment the handshake needs it.
+  // A function loaded here keeps THIS sandbox's globals, not the caller's, so anything the
+  // shared classes reach for at call time has to be here -- a missing global does not throw at
+  // load, it throws (or quietly reads as absent) at the moment the handshake needs it.
   const sandbox = {
     self: {},
     fetch: async function () { return {}; },
@@ -35,7 +67,9 @@ function sharedExports() {
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(SRC, 'shared.js'), 'utf8'), sandbox);
+  SHARED_FILES.forEach(function (file) {
+    vm.runInContext(fs.readFileSync(path.join(SRC, 'shared', file), 'utf8'), sandbox);
+  });
   return sandbox.self.OmniaClipper;
 }
 
@@ -51,6 +85,8 @@ function makeChrome(initialStorage) {
       reload: function () { calls.push('runtime.reload'); },
       openOptionsPage: function () { calls.push('runtime.openOptionsPage'); },
       getURL: function (p) { return 'chrome-extension://testid/' + p; },
+      // The content-script re-injection reads its file list from here.
+      getManifest: function () { return MANIFEST; },
       onInstalled: {addListener: function () {}},
       onStartup: {addListener: function () {}},
       onMessage: {addListener: function () {}}
@@ -94,19 +130,14 @@ function makeChrome(initialStorage) {
   };
 }
 
-/** Evaluate background.js top-level with a mock chrome, and return what it did. */
+/** Evaluate the worker's top level with a mock chrome, and return what it did. */
 function runBackground(initialStorage) {
   const chrome = makeChrome(initialStorage);
-  // shared.js FIRST, stubs second: the real loadSettings reaches chrome.storage.sync, which
-  // this mock does not provide, so it must be the one that gets overridden.
-  const selfObj = {OmniaClipper: Object.assign({}, sharedExports(), {
-    loadSettings: async function () { return {}; },
-    ankiConnect: async function () { return {}; }
-  })};
+  // The worker's own importScripts, for real: nothing it runs at load reaches the settings
+  // (chrome.storage.sync, which this mock does not provide), so there is nothing to stub.
   const sandbox = {
     chrome: chrome,
-    self: selfObj,
-    importScripts: function () {},
+    self: {},
     console: console,
     setTimeout: setTimeout,
     clearTimeout: clearTimeout,
@@ -116,8 +147,14 @@ function runBackground(initialStorage) {
     fetch: async function () { return {json: async function () { return {}; }}; }
   };
   sandbox.globalThis = sandbox;
+  // Paths relative to the worker file, as a service worker resolves them.
+  sandbox.importScripts = function () {
+    for (let i = 0; i < arguments.length; i += 1) {
+      vm.runInContext(fs.readFileSync(path.join(WORKER_DIR, arguments[i]), 'utf8'), sandbox);
+    }
+  };
   vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(SRC, 'background.js'), 'utf8'), sandbox);
+  vm.runInContext(fs.readFileSync(path.join(WORKER_DIR, 'worker.js'), 'utf8'), sandbox);
   return chrome;
 }
 
@@ -128,7 +165,7 @@ async function runBackgroundSettled(initialStorage) {
   return chrome;
 }
 
-/** Build a DOM element stub that swallows everything options.js does to one. */
+/** Build a DOM element stub that swallows everything the options page does to one. */
 function stubElement() {
   return {
     addEventListener: function () {},
@@ -144,7 +181,7 @@ function stubElement() {
 }
 
 /**
- * Evaluate options.js and fire DOMContentLoaded, with a mock chrome + DOM.
+ * Evaluate the options page's own scripts and fire DOMContentLoaded, with a mock chrome + DOM.
  * @return {{chrome: !Object, body: !Object, saved: !Array<!Object>}} The recorder, the page's
  *     body (for the reload notice), and every settings patch the page wrote.
  */
@@ -171,19 +208,25 @@ function runOptions(search) {
     URLSearchParams: URLSearchParams,
     alert: function () {},
     fetch: async function () { return {json: async function () { return {}; }}; },
-    // options.js destructures these out of `self.OmniaClipper`, which shared.js normally
-    // defines. The reload branch runs before any of them is called, so stubs are enough.
+    // The page reads these two classes off `self.OmniaClipper`, which their shared scripts
+    // normally define. The reload branch runs before either is called, so stubs are enough --
+    // and the real SettingsStore would reach chrome.storage.sync, which this mock does not
+    // provide. Every other script the page loads, the handshake included, runs for real below.
     Date: Date,
-    self: {OmniaClipper: Object.assign({}, sharedExports(), {
-      loadSettings: async function () { return {}; },
-      saveSettings: async function (patch) {
-        // Recorded, not swallowed: what the page writes has to happen in a particular order
-        // relative to the reload, and an ignored stub cannot show that.
-        saved.push(patch);
-        chrome.calls.push('saveSettings');
+    self: {OmniaClipper: {
+      SettingsStore: class {
+        async load() { return {}; }
+        async save(patch) {
+          // Recorded, not swallowed: what the page writes has to happen in a particular order
+          // relative to the reload, and an ignored stub cannot show that.
+          saved.push(patch);
+          chrome.calls.push('saveSettings');
+        }
       },
-      ankiConnect: async function () { return {}; }
-    })}
+      AnkiConnectClient: class {
+        async call() { return {}; }
+      }
+    }}
   };
   sandbox.window = sandbox;
   sandbox.history = {
@@ -191,8 +234,14 @@ function runOptions(search) {
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(SRC, 'options.js'), 'utf8'), sandbox);
-  assert.ok(listeners.DOMContentLoaded, 'options.js never registered DOMContentLoaded');
+  // Every script options.html loads, in its order, except the two stubbed above.
+  const stubbed = ['shared/settings_store.js', 'shared/anki_connect_client.js'];
+  optionsScripts()
+    .filter(function (src) { return stubbed.indexOf(src) === -1; })
+    .forEach(function (src) {
+      vm.runInContext(fs.readFileSync(path.join(SRC, src), 'utf8'), sandbox);
+    });
+  assert.ok(listeners.DOMContentLoaded, 'the options page never registered DOMContentLoaded');
   listeners.DOMContentLoaded();
   return {chrome: chrome, body: body, saved: saved};
 }
@@ -306,6 +355,21 @@ const tests = {
     );
   },
 
+  'background: a re-injection carries the manifest\'s content scripts, in its order':
+  async function () {
+    // The content script is a chain of classic scripts that read each other's classes at load,
+    // so a re-injection with a file missing, or in another order, leaves the page's "+" dead.
+    const chrome = await runBackgroundSettled({[REOPEN_KEY]: Date.now() - 1000});
+    const injected = chrome.calls.filter(function (c) {
+      return c.indexOf('scripting.executeScript:') === 0;
+    });
+    assert.deepStrictEqual(
+      injected,
+      ['scripting.executeScript:' + MANIFEST.content_scripts[0].js.join(',')],
+      'the open tab was not given exactly the manifest\'s content scripts'
+    );
+  },
+
   'background: an EXPIRED request still repairs the extension': async function () {
     const chrome = await runBackgroundSettled({[REOPEN_KEY]: Date.now() - (TTL_MS + 1000)});
     assert.ok(
@@ -331,15 +395,18 @@ const tests = {
 
   'the two halves share ONE key definition': function () {
     const shared = sharedExports();
-    assert.strictEqual(shared.REOPEN_OPTIONS_KEY, REOPEN_KEY);
-    assert.strictEqual(typeof shared.REOPEN_OPTIONS_TTL_MS, 'number');
-    const bg = fs.readFileSync(path.join(SRC, 'background.js'), 'utf8');
-    const opts = fs.readFileSync(path.join(SRC, 'options.js'), 'utf8');
-    assert.ok(
-      bg.indexOf("'" + REOPEN_KEY + "'") === -1 &&
-        opts.indexOf("'" + REOPEN_KEY + "'") === -1,
-      'the key is hardcoded again in one of the halves; a typo in either would break the ' +
-        'handshake silently, with each half looking correct on its own'
+    assert.strictEqual(shared.ReloadHandshake.KEY, REOPEN_KEY);
+    assert.strictEqual(typeof shared.ReloadHandshake.TTL_MS, 'number');
+    const definition = path.join('shared', 'reload_handshake.js');
+    const copies = sourceFiles(SRC).filter(function (file) {
+      return file !== definition &&
+        fs.readFileSync(path.join(SRC, file), 'utf8').indexOf("'" + REOPEN_KEY + "'") !== -1;
+    });
+    assert.deepStrictEqual(
+      copies,
+      [],
+      'the key is hardcoded again outside ' + definition + '; a typo in either copy would ' +
+        'break the handshake silently, with each half looking correct on its own'
     );
   }
 };
