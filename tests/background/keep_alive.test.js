@@ -5,8 +5,9 @@
  * a pending fetch counts as neither. A phrase check against a self-hosted model that sleeps when
  * idle takes 85-100 s to wake, so the worker was ended mid-request and the page showed Chrome's
  * own "The message port closed before a response was received." These run the REAL worker (the
- * KeepAlive it wraps slow requests in) and content script in a sandbox, with timers the test
- * drives, so no test waits for real seconds.
+ * KeepAlive it wraps slow requests in) in a sandbox, with timers the test drives, so no test
+ * waits for real seconds. What the PAGE says when the port does close is
+ * tests/content/extension_context.test.js.
  *
  * Plain Node with `assert`, like the other test files.
  */
@@ -18,8 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const SRC = path.join(__dirname, '..', '..', 'src');
-const WORKER_DIR = path.join(SRC, 'background');
+const WORKER_DIR = path.join(__dirname, '..', '..', 'src', 'background');
 
 /** Load the real worker with a mock chrome, a fetch the test resolves, and manual intervals. */
 function worker() {
@@ -129,37 +129,6 @@ test('a check allows for a model that has to wake up first', () => {
   // A self-hosted model that sleeps when idle takes 85-100 s to start, before it answers.
   const budget = clipper.OmniaClient.CHECK_TIMEOUT_MS;
   assert.ok(budget >= 150000, `CHECK_TIMEOUT_MS is ${budget}`);
-});
-
-test("the page never shows Chrome's raw port-closed text", () => {
-  const source = fs.readFileSync(path.join(SRC, 'content.js'), 'utf8');
-  const fn = source.match(/  function workerFailureText\([^)]*\) \{[\s\S]*?\n  \}/);
-  assert.ok(fn, 'workerFailureText moved');
-  const sandbox = {};
-  vm.createContext(sandbox);
-  vm.runInContext(fn[0] + '\nthis.workerFailureText = workerFailureText;', sandbox);
-  const text = sandbox.workerFailureText({
-    message: 'The message port closed before a response was received.',
-  });
-  assert.ok(!/message port/i.test(text), text);
-  assert.ok(/try again/i.test(text), text);
-  assert.strictEqual(sandbox.workerFailureText({message: 'Something else.'}), 'Something else.');
-  assert.strictEqual(sandbox.workerFailureText(null), '');
-});
-
-test('a save that lost its answer is never told to try again', () => {
-  // A closed port means the extension stopped listening, not that Omnia stopped: the note may
-  // already be written, and pressing Save again would make one phrase two notes.
-  const source = fs.readFileSync(path.join(SRC, 'content.js'), 'utf8');
-  const fn = source.match(/  function workerFailureText\([^)]*\) \{[\s\S]*?\n  \}/);
-  const sandbox = {};
-  vm.createContext(sandbox);
-  vm.runInContext(fn[0] + '\nthis.workerFailureText = workerFailureText;', sandbox);
-  const text = sandbox.workerFailureText(
-    {message: 'The message port closed before a response was received.'}, true);
-  assert.ok(!/try again/i.test(text), text);
-  assert.ok(/check the deck/i.test(text), text);
-  assert.ok(/workerFailureText\(failure, true\)/.test(source), 'the save path must use the write variant');
 });
 
 test('a save is not wrapped: it gives up inside the idle window anyway', async () => {

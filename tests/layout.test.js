@@ -111,6 +111,18 @@ const tests = {
     assert.deepStrictEqual(orphans, [], 'never loaded by a page: ' + orphans.join(', '));
   },
 
+  'every content script is in the manifest, the entry point last': () => {
+    const listed = MANIFEST.content_scripts[0].js.map((file) => path.posix.relative('src', file));
+    const orphans = filesUnder(path.join(SRC, 'content'), '.js', SRC)
+      .filter((file) => listed.indexOf(file) === -1);
+    assert.deepStrictEqual(orphans, [], 'never injected into a page: ' + orphans.join(', '));
+    assert.strictEqual(
+      listed[listed.length - 1],
+      'content/content_script.js',
+      'the entry point builds the instance from every other file, so it must run last'
+    );
+  },
+
   'every shared script is loaded somewhere': () => {
     const loaded = workerImports()
       .concat(pageScripts('options.html'))
@@ -120,9 +132,19 @@ const tests = {
     assert.deepStrictEqual(orphans, [], 'loaded by nothing: ' + orphans.join(', '));
   },
 
-  'the test tree holds only test files and their folders': () => {
-    const strays = filesUnder(TESTS, '', TESTS).filter((file) => !file.endsWith('.test.js'));
+  'the test tree holds only test files, plus the fixtures in support/': () => {
+    const strays = filesUnder(TESTS, '', TESTS)
+      .filter((file) => !file.endsWith('.test.js') && !/^support\/[^/]+\.js$/.test(file));
     assert.deepStrictEqual(strays, [], 'not a test file: ' + strays.join(', '));
+  },
+
+  'tests mirror the source tree': () => {
+    // tests/<path>/<name>.test.js tests src/<path>/<name>.js. A test of the whole layout is the
+    // one exception.
+    const unmatched = filesUnder(TESTS, '.test.js', TESTS)
+      .filter((file) => file !== 'layout.test.js')
+      .filter((file) => !fs.existsSync(path.join(SRC, file.replace(/\.test\.js$/, '.js'))));
+    assert.deepStrictEqual(unmatched, [], 'no source file of the same path: ' + unmatched.join(', '));
   },
 };
 
