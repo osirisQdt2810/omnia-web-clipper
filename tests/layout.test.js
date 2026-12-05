@@ -144,7 +144,9 @@ const tests = {
     const unmatched = filesUnder(TESTS, '.test.js', TESTS)
       .filter((file) => file !== 'layout.test.js')
       .filter((file) => !fs.existsSync(path.join(SRC, file.replace(/\.test\.js$/, '.js'))));
-    assert.deepStrictEqual(unmatched, [], 'no source file of the same path: ' + unmatched.join(', '));
+    assert.deepStrictEqual(
+      unmatched, [], 'no source file of the same path: ' + unmatched.join(', ')
+    );
   },
 };
 

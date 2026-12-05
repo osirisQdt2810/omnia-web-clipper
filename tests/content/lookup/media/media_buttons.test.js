@@ -1,5 +1,6 @@
 /**
- * @fileoverview The lookup panel's ▶ Play and 🖼 Show image buttons, in the real content script.
+ * @fileoverview The lookup panel's ▶ Play and 🖼 Show image buttons, in the real content
+ * script.
  *
  * Driven end to end against a fake DOM and a fake `chrome` (tests/support/fake_page.js): what a
  * press fetches, how a clip is played, and what the button says when it cannot be. Plain Node

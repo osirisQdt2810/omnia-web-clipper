@@ -131,7 +131,9 @@ const tests = {
   },
 
   'a check and a save post what Omnia reads, and nothing else': async () => {
-    const {OmniaClient, requests} = loadClient(() => ({ok: true, status: 200, json: async () => ({})}));
+    const {OmniaClient, requests} = loadClient(() => ({
+      ok: true, status: 200, json: async () => ({}),
+    }));
     const client = new OmniaClient(BASE + '/');
     await client.check('  a phrase ', 'spoken', 1);
     await client.save('a phrase', undefined);
