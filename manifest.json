@@ -17,7 +17,7 @@
     "<all_urls>"
   ],
   "background": {
-    "service_worker": "src/background.js"
+    "service_worker": "src/background/worker.js"
   },
   "content_scripts": [
     {
@@ -25,9 +25,32 @@
         "<all_urls>"
       ],
       "js": [
-        "src/lookup_view.js",
-        "src/correct_view.js",
-        "src/content.js"
+        "src/content/ui/html.js",
+        "src/content/lookup/view/lookup_messages.js",
+        "src/content/lookup/view/lookup_panel_model.js",
+        "src/content/lookup/view/generate_results.js",
+        "src/content/lookup/view/regeneration_state.js",
+        "src/content/lookup/view/panel_state.js",
+        "src/content/lookup/view/lookup_renderer.js",
+        "src/content/correct/view/correction.js",
+        "src/content/correct/view/correct_renderer.js",
+        "src/content/extension_context.js",
+        "src/content/clipper_flags.js",
+        "src/content/capture/text_snippets.js",
+        "src/content/capture/capture_builder.js",
+        "src/content/ui/toast.js",
+        "src/content/capture/capture_sender.js",
+        "src/content/ui/pointer_tracker.js",
+        "src/content/ui/selection_pill.js",
+        "src/content/ui/panel_styles.js",
+        "src/content/ui/floating_panel.js",
+        "src/content/lookup/media/media_types.js",
+        "src/content/lookup/media/media_fetcher.js",
+        "src/content/lookup/media/audio_player.js",
+        "src/content/lookup/media/media_buttons.js",
+        "src/content/lookup/lookup_panel.js",
+        "src/content/correct/correct_panel.js",
+        "src/content/content_script.js"
       ],
       "run_at": "document_idle"
     }

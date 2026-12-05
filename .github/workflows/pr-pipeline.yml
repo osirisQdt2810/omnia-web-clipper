@@ -27,7 +27,11 @@ jobs:
       - name: JS syntax + manifest sanity
         run: |
           set -euo pipefail
-          for f in src/*.js; do node --check "$f" && echo "OK $f"; done
+          # Recursive: src/ is a tree of folders by responsibility, not one flat folder. An
+          # empty match is a failure, not a pass -- a glob that finds nothing checks nothing.
+          files=$(find src -name '*.js' -type f | sort)
+          if [ -z "$files" ]; then echo "no source files found under src/"; exit 1; fi
+          for f in $files; do node --check "$f" && echo "OK $f"; done
           node -e "const m=JSON.parse(require('fs').readFileSync('manifest.json','utf8')); if(m.manifest_version!==3) throw new Error('expected MV3'); console.log('manifest.json OK (MV3, v'+m.version+')')"
 
       - name: Behaviour tests
@@ -36,9 +40,9 @@ jobs:
           # Plain Node with `assert` -- no framework, no npm install, nothing to keep current.
           # A repo with no tests gets no signal from `node --check`: it says the file parses,
           # not that it does anything. Each test file exits non-zero on failure.
-          shopt -s nullglob
+          # Recursive, because tests/ mirrors the src/ tree.
           found=0
-          for f in tests/*.test.js; do
+          for f in $(find tests -name '*.test.js' -type f | sort); do
             echo "--- $f"
             node "$f"
             found=1
