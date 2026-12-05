@@ -180,16 +180,58 @@ clipper uses `omnia-desktop-clipper` with its own toggle.)
 
 ```
 omnia-web-clipper/
-├── manifest.json         # MV3 manifest (must stay at the root; paths point into src/ + assets/)
+├── manifest.json            # MV3 manifest (must stay at the root; paths point into src/ + assets/)
 ├── src/
-│   ├── background.js     # service worker: context menu, addNote, /lookup + /generate proxying
-│   ├── content.js        # in-page glue: selection detection, the "+" pill, the panel's events
-│   ├── lookup_view.js    # pure: the lookup panel's view model + markup (no DOM, no chrome.*)
-│   ├── shared.js         # AnkiConnect + Omnia lookup/generate clients, settings, error messages
-│   ├── options.html/js   # options page (deck/note-type/field-map/tags/autogen/url/key)
-│   └── popup.html/js     # toolbar popup (status + enable toggle)
+│   ├── options.html         # options page (Omnia's installer opens it by this exact path)
+│   ├── popup.html           # toolbar popup (status + enable toggle)
+│   ├── shared/              # loaded by the worker AND the pages: settings, AnkiConnect, reload handshake
+│   ├── background/          # the service worker
+│   │   ├── worker.js        #   entry point: importScripts + wiring
+│   │   ├── message_router.js, keep_alive.js
+│   │   ├── capture/         #   addNote flow, right-click menu
+│   │   ├── lifecycle/       #   re-injection, legacy cleanup, the worker's half of Reload
+│   │   └── omnia/           #   the Omnia lookup service: endpoints, client, error wording
+│   ├── pages/
+│   │   ├── options/         #   options form + the page's half of Reload
+│   │   └── popup/
+│   └── content/             # the content script (a chain of classic scripts)
+│       ├── content_script.js  # entry point, listed LAST in the manifest
+│       ├── extension_context.js, clipper_flags.js
+│       ├── capture/         #   selection -> capture payload, sending it
+│       ├── ui/              #   pill, toast, panel shell + styles, escaping
+│       ├── lookup/          #   the lookup panel; view/ (pure model + markup), media/
+│       └── correct/         #   the correction panel; view/ (pure)
 ├── assets/
-│   └── icons/            # extension icons
-├── tests/                # plain Node + `assert` scripts (no framework); CI runs each one
-└── package.sh            # build a distributable zip
+│   └── icons/               # extension icons
+├── tests/                   # plain Node + `assert` (no framework), mirroring src/; support/ holds fixtures
+└── package.sh               # build a distributable zip
+```
+
+## Code layout
+
+The extension is plain classic scripts: no bundler, no npm dependencies, no build step. The rules
+the source follows:
+
+- **One class per file, named after it.** `lookup_panel_model.js` holds `LookupPanelModel`.
+  Classes own their state and behaviour; a file of loose helper functions is a class waiting to be
+  named.
+- **One namespace.** Every file attaches its class to the global `OmniaClipper` object
+  (`OmniaClipper.LookupPanel`, …) and reads the classes it needs from it. That makes **load order
+  part of the code**: a file must load after the files it reads. The order lives in three places,
+  each listed by hand: `manifest.json` → `content_scripts` (the page), `importScripts(…)` in
+  `src/background/worker.js` (the service worker, paths relative to that file), and the
+  `<script>` tags of `options.html` / `popup.html`. Each entry point comes last.
+- **At most seven files per folder.** Past that, split the folder into subfolders named after a
+  responsibility (`capture/`, `lookup/`, `omnia/`), never a grab-bag (`utils/`, `helpers/`,
+  `shared-stuff/`). Split **before** adding the eighth file.
+- **Pure where it can be.** Everything under a `view/` folder, the text and URL logic, and the error
+  wording touch no DOM and no `chrome.*`, so the tests run them in plain Node.
+- **Tests mirror the tree.** `tests/<path>/<name>.test.js` tests `src/<path>/<name>.js`; shared
+  fixtures live in `tests/support/`.
+
+`tests/layout.test.js` enforces the folder size, the mirroring, and that every script on disk is
+listed where it has to be loaded (and every listed script exists). Run every test with:
+
+```
+for f in $(find tests -name '*.test.js' | sort); do node "$f" || break; done
 ```
