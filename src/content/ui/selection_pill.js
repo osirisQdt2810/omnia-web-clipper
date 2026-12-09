@@ -34,7 +34,8 @@
     '<path d="M18.3 11.3l1 1"></path><path d="M18.3 4.7l1-1"></path></svg>';
 
   /**
-   * The "+" pill: Add to Anki, and -- with lookup on -- the magnifier and the wand.
+   * The "+" pill: Add to Anki, and -- with lookup on -- the magnifier and the wand; each only
+   * while Omnia's switch for it is on.
    *
    * It holds the capture behind it, frozen at the moment the selection was made: clicking the
    * pill can clear the browser selection before anything reads it.
@@ -42,7 +43,7 @@
   class SelectionPill {
     /**
      * @param {!PointerTracker} pointer Where the pill is anchored.
-     * @param {!ClipperFlags} flags Whether lookup (magnifier + wand) is on.
+     * @param {!ClipperFlags} flags Which of the three buttons may show.
      * @param {{dismissPanels: function(), onAdd: function(?Object),
      *          onLookup: function(!Object), onCorrect: function(string)}} hooks
      *     What a new pill closes, and what each button does.
@@ -93,7 +94,29 @@
       this.remove();
       this._hooks.dismissPanels();  // a new selection makes any open answer stale
       this._pending = capture;
+      this._build(capture);
+    }
 
+    /**
+     * Draw the pill on screen again with the buttons the flags allow now (Omnia changed which
+     * to show while it was up). Nothing on screen: nothing to do.
+     */
+    redraw() {
+      if (this._pending && document.getElementById(TOOLTIP_ID)) {
+        this._build(this._pending);
+      }
+    }
+
+    /**
+     * Build the pill for ``capture``: "+", the magnifier and the wand, each when its switch is on.
+     * @param {!Object} capture The capture payload behind the buttons.
+     * @private
+     */
+    _build(capture) {
+      const existing = document.getElementById(TOOLTIP_ID);
+      if (existing) {
+        existing.remove();
+      }
       const selection = window.getSelection();
       if (!selection || selection.rangeCount === 0) {
         return;
@@ -126,12 +149,15 @@
       };
 
       let lookupButton = null;
-      const add = SelectionPill._circleButton('+', '#2d6cdf', 'Add to Anki (Omnia)');
-      add.setAttribute('aria-label', 'Add to Anki with Omnia');
-      arm(add, () => this._hooks.onAdd(this._pending));
-      pill.appendChild(add);
+      // Each button is one of the clipper's switches on Omnia's Clippers page.
+      if (this._flags.addAllowed()) {
+        const add = SelectionPill._circleButton('+', '#2d6cdf', 'Add to Anki (Omnia)');
+        add.setAttribute('aria-label', 'Add to Anki with Omnia');
+        arm(add, () => this._hooks.onAdd(this._pending));
+        pill.appendChild(add);
+      }
 
-      if (this._flags.lookupEnabled) {
+      if (this._flags.lookupAllowed()) {
         const look = SelectionPill._circleButton(
           '', '#5b6472', 'Look this word up in your Anki collection'
         );
@@ -141,11 +167,13 @@
         arm(look, () => this._hooks.onLookup(capture));
         pill.appendChild(look);
         lookupButton = look;
+      }
 
-        // Beside the magnifier, and gated on the same switch: both are the lookup service on
-        // the same socket, so if that is off there is nothing for either to talk to. Whether
-        // Phrase Check itself is on is the ADD-ON's to answer -- it says so in a sentence naming
-        // the toggle, which is more use than a button that quietly is not there.
+      // Gated on the lookup toggle too: both are the lookup service on the same socket, so if
+      // that is off there is nothing for either to talk to. Whether Phrase Check itself is on
+      // is the ADD-ON's to answer -- it says so in a sentence naming the toggle, which is more
+      // use than a button that quietly is not there.
+      if (this._flags.fixAllowed()) {
         const fix = SelectionPill._circleButton(
           '', '#1f9d63', 'Check this phrase for mistakes (Omnia)'
         );
@@ -155,6 +183,9 @@
         pill.appendChild(fix);
       }
 
+      if (!pill.children.length) {
+        return;  // every button switched off in Omnia: nothing to offer
+      }
       pill.style.left = this._clampLeft(pill.children.length) + 'px';
       document.body.appendChild(pill);
       if (lookupButton) {

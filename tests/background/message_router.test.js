@@ -330,6 +330,26 @@ const tests = {
     );
   },
 
+  'the feature switches are asked for naming the client, and handed on': async function () {
+    const served = {lookup: false, add_note: true, regenerate: false, fix_phrase: true};
+    const worker = runWorker({
+      settings: SETTINGS,
+      respond: function () { return jsonResponse(200, served); },
+    });
+    const response = await worker.send({type: 'omnia-features'});
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(response)), {ok: true, features: served});
+    assert.ok(/\/features\?client=web_clipper$/.test(worker.requests[0].url));
+  },
+
+  'an older Omnia without the switches is an answer, not a throw': async function () {
+    const worker = runWorker({
+      settings: SETTINGS,
+      respond: function () { return jsonResponse(404, {error: 'unknown endpoint'}); },
+    });
+    const response = await worker.send({type: 'omnia-features'});
+    assert.strictEqual(response.ok, false);
+  },
+
   '"Open in Anki" asks AnkiConnect for the note BY ID': async function () {
     const worker = runWorker({
       settings: SETTINGS,

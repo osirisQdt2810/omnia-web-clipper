@@ -68,7 +68,10 @@
       // The button is on EVERY field, generatable or not. One that cannot generate keeps its
       // tooltip and its click -- both of which say why -- because "why is this still empty?" is
       // exactly the question an inert control is there to answer.
-      const button = field.busy
+      // Omnia's Regenerate switch for this clipper is off: no button at all.
+      const button = field.showGenerate === false
+        ? ''
+        : field.busy
         ? '<span class="gen" title="Generating…"><span class="spin"></span></span>'
         : '<button class="gen' +
           (field.canGenerate ? '' : ' inert') +
@@ -177,7 +180,7 @@
             .join('') +
           '</div>'
         : '';
-      const generateAll =
+      const generateAll = model.showRegenerate === false ? '' :
         '<button class="genall' +
         (model.generateAll.enabled ? '' : ' inert') +
         '" data-omnia-generate-all="1" title="' +
@@ -219,9 +222,8 @@
         Html.escape(model.meta) +
         '</div>' +
         switcher +
-        '<div class="toolbar">' +
-        generateAll +
-        '</div><div class="fields">' +
+        (generateAll ? '<div class="toolbar">' + generateAll + '</div>' : '') +
+        '<div class="fields">' +
         model.fields.map(LookupRenderer.field).join('') +
         '</div>' +
         extras +

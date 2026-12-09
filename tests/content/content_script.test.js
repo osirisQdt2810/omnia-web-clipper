@@ -22,8 +22,20 @@ const {
   openCorrect,
   correctionPayload,
   openLookup,
+  clipResult,
   run,
 } = require('../support/fake_page');
+
+/** Answer the content script's question about the buttons, as the worker would. */
+function serveFeatures(page, features) {
+  answer(page.chrome, pending(page.chrome, 'omnia-features'), {ok: true, features: features});
+}
+
+/** The pill's buttons, by their tooltips. */
+function pillTitles(page) {
+  const pill = page.document.getElementById(TOOLTIP_ID);
+  return pill ? pill.children.map((button) => button.title) : [];
+}
 
 const tests = {
   'the content script never talks to the network itself': function () {
@@ -81,6 +93,85 @@ const tests = {
       'the pill runs ' + (left + width - page.window.innerWidth) + 'px off the right edge ' +
         '(left ' + left + ', ' + pill.children.length + ' buttons)'
     );
+  },
+
+  'it asks Omnia which buttons to show as soon as it loads': async () => {
+    const page = loadContentScript();
+    assert.ok(pending(page.chrome, 'omnia-features'), 'Omnia was never asked');
+  },
+
+  'a button switched off in Omnia is not on the pill': async () => {
+    const page = loadContentScript();
+    serveFeatures(page, {lookup: true, add_note: false, regenerate: false, fix_phrase: false});
+
+    page.document.fire('mouseup', {clientX: 40, clientY: 60, target: page.document.body});
+    await settle();
+
+    const titles = pillTitles(page);
+    assert.strictEqual(titles.length, 1, 'only the magnifier is on: ' + titles.join(' | '));
+    assert.ok(/Look this word up/.test(titles[0]));
+  },
+
+  'with every button off there is no pill at all': async () => {
+    const page = loadContentScript();
+    serveFeatures(page, {lookup: false, add_note: false, regenerate: false, fix_phrase: false});
+
+    page.document.fire('mouseup', {clientX: 40, clientY: 60, target: page.document.body});
+    await settle();
+
+    assert.strictEqual(page.document.getElementById(TOOLTIP_ID), null);
+  },
+
+  'an Omnia that cannot answer leaves every button, as before': async () => {
+    const page = loadContentScript();
+    answer(page.chrome, pending(page.chrome, 'omnia-features'), {
+      ok: false, error: 'Features answered 404.',
+    });
+
+    page.document.fire('mouseup', {clientX: 40, clientY: 60, target: page.document.body});
+    await settle();
+
+    assert.strictEqual(pillTitles(page).length, 3);
+  },
+
+  'a pill on screen follows the answer from Omnia when it arrives': async () => {
+    const page = loadContentScript();
+    page.document.fire('mouseup', {clientX: 40, clientY: 60, target: page.document.body});
+    await settle();
+    assert.strictEqual(pillTitles(page).length, 3);
+
+    serveFeatures(page, {lookup: true, add_note: true, regenerate: true, fix_phrase: false});
+
+    assert.strictEqual(pillTitles(page).length, 2, 'the wand stayed after Omnia hid it');
+  },
+
+  'regenerate switched off takes every regenerate control out of the panel': async () => {
+    const page = loadContentScript();
+    serveFeatures(page, {lookup: true, add_note: true, regenerate: false, fix_phrase: true});
+    await openLookup(page);
+    answer(page.chrome, pending(page.chrome, 'omnia-lookup'), {ok: true, result: clipResult()});
+    await settle();
+
+    const html = panel(page).innerHTML;
+    assert.ok(html.indexOf('data-omnia-generate') === -1, 'a regenerate button is still there');
+    assert.ok(html.indexOf('Generate all') === -1);
+    assert.ok(html.indexOf('Open in Anki') !== -1, 'the rest of the panel is still drawn');
+  },
+
+  'new notes switched off takes "Add to Anki" out of the not-found state': async () => {
+    const page = loadContentScript();
+    serveFeatures(page, {lookup: true, add_note: false, regenerate: false, fix_phrase: true});
+    page.document.fire('mouseup', {clientX: 40, clientY: 60, target: page.document.body});
+    await settle();
+    answer(page.chrome, pending(page.chrome, 'omnia-lookup'), {ok: true, result: {cards: []}});
+    page.document.getElementById(TOOLTIP_ID).children[0].fire('mousedown');
+    answer(page.chrome, pending(page.chrome, 'omnia-lookup'), {
+      ok: true, result: {word: 'run', found: false, cards: []},
+    });
+    await settle();
+
+    assert.ok(/No card for this word/.test(panel(page).innerHTML));
+    assert.ok(panel(page).innerHTML.indexOf('data-omnia-add') === -1);
   },
 
   'the two panels never share the screen': async () => {

@@ -34,11 +34,13 @@
      * @param {number} index Which matched note to show (out of range falls back to the first).
      * @param {{word: (string|undefined), notes: (!Object<string,string>|undefined),
      *          busy: (string|boolean|Array<string>|null|undefined), error: (string|undefined),
-     *          canAdd: (boolean|undefined)}=} options
+     *          canAdd: (boolean|undefined), showRegenerate: (boolean|undefined)}=} options
      *     word: what was looked up (for the not-found state); notes: per-field messages from the
      *     last /generate answer; busy: which fields are generating right now; error: a
      *     panel-wide failure to show; canAdd: whether the not-found state can offer "Add to Anki"
-     *     (it needs the capture behind the lookup, which the panel may no longer hold).
+     *     (it needs the capture behind the lookup, which the panel may no longer hold);
+     *     showRegenerate: false when Omnia's Regenerate switch for this clipper is off, which
+     *     hides every regenerate control (absent: shown).
      * @return {!Object} The view model.
      */
     static build(result, index, options) {
@@ -51,12 +53,14 @@
       const busy = opts.busy;
       const error = opts.error || '';
       const canAdd = !!opts.canAdd;
+      const showRegenerate = opts.showRegenerate !== false;
 
       if (!cards.length) {
         return {
           word: word,
           found: false,
           canRegenerate: canRegenerate,
+          showRegenerate: showRegenerate,
           canAdd: canAdd,
           error: error,
           index: 0,
@@ -88,6 +92,7 @@
           title: action.title,
           note: notes[field.name] || '',
           busy: LookupPanelModel._isBusy(busy, field.name),
+          showGenerate: showRegenerate,
         };
       });
 
@@ -106,6 +111,7 @@
         word: word,
         found: true,
         canRegenerate: canRegenerate,
+        showRegenerate: showRegenerate,
         canAdd: canAdd,
         error: error,
         index: position,

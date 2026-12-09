@@ -75,15 +75,21 @@
       return true;
     }
 
-    /** @return {!Object} The view model for the note on screen. */
-    model() {
+    /**
+     * @param {{addNote: boolean, regenerate: boolean}=} offers What Omnia lets the panel offer
+     *     (its Clippers page's switches); absent, both.
+     * @return {!Object} The view model for the note on screen.
+     */
+    model(offers) {
       const noteId = this.noteId();
+      const allowed = offers || {addNote: true, regenerate: true};
       return LookupPanelModel.build(this.result, this._index, {
         word: this.word,
         notes: this.regeneration.messages(noteId),
         busy: this.regeneration.busy(noteId),
         error: this.regeneration.error(noteId),
-        canAdd: !!this.capture,
+        canAdd: !!this.capture && allowed.addNote !== false,
+        showRegenerate: allowed.regenerate !== false,
       });
     }
 

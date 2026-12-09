@@ -31,16 +31,37 @@
      * @param {!PointerTracker} pointer Where the panel is anchored.
      * @param {!MediaButtons} media What the ▶ Play / 🖼 Show image buttons do.
      * @param {{onAdd: function(?Object)}} hooks What the not-found state's "Add to Anki" does.
+     * @param {?ClipperFlags=} flags Whether Omnia lets this clipper add notes and regenerate;
+     *     absent, both are offered.
      */
-    constructor(pointer, media, hooks) {
+    constructor(pointer, media, hooks, flags) {
       super(PANEL_ID, pointer, PANEL_WIDTH);
       this._media = media;
       this._hooks = hooks;
+      this._flags = flags || null;
       // What the open panel is showing: a PanelState, or null when no panel is open. It holds
       // the answer in hand (so a note switch re-renders without asking Anki again) and, keyed by
       // note id, what each matched note is generating and what Omnia said about it.
       /** @private {?PanelState} */
       this._state = null;
+    }
+
+    /** Draw the open panel again (Omnia changed which buttons this clipper shows). */
+    redraw() {
+      this._rerender(true);
+    }
+
+    /**
+     * What Omnia lets the panel offer now.
+     * @return {{addNote: boolean, regenerate: boolean}}
+     * @private
+     */
+    _offers() {
+      const flags = this._flags;
+      return {
+        addNote: !flags || flags.addAllowed(),
+        regenerate: !flags || flags.regenerateAllowed(),
+      };
     }
 
     /** @override */
@@ -156,7 +177,7 @@
      */
     _showResult(result, word, capture) {
       this._state = new PanelState(word, result, capture);
-      this._show(LookupRenderer.panel(this._state.model()), word);
+      this._show(LookupRenderer.panel(this._state.model(this._offers())), word);
     }
 
     /**
@@ -169,7 +190,9 @@
       if (!host || !host.shadowRoot || !this._state) {
         return;
       }
-      this._draw(host.shadowRoot, LookupRenderer.panel(this._state.model()), keepScroll);
+      this._draw(
+        host.shadowRoot, LookupRenderer.panel(this._state.model(this._offers())), keepScroll
+      );
     }
 
     /**
@@ -202,8 +225,8 @@
       if (!this._state || !this._state.result) {
         return;
       }
-      const model = this._state.model();
-      if (!model.found) {
+      const model = this._state.model(this._offers());
+      if (!model.found || !model.showRegenerate) {
         return;
       }
       const noteId = model.noteId;

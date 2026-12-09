@@ -35,6 +35,10 @@
   // which Omnia itself gives up on and answers, so waiting longer here buys nothing.
   const SAVE_TIMEOUT_MS = 20000;
 
+  // How long asking for the feature switches may take. A loopback read of a few settings: a
+  // service that does not answer this fast is treated as absent, and every button is shown.
+  const FEATURES_TIMEOUT_MS = 3000;
+
   /** Talks to the add-on's lookup service at one base URL. */
   class OmniaClient {
     /** @param {string} baseUrl Where the add-on's lookup service listens. */
@@ -74,6 +78,32 @@
         throw new Error(`Lookup service answered ${response.status}.`);
       }
       return response.json();
+    }
+
+    /**
+     * Ask Omnia which of its buttons this clipper shows (`{lookup, add_note, regenerate,
+     * fix_phrase}`).
+     *
+     * Throws on anything but a 200: the caller shows every button then, which is what an older
+     * Omnia without the route, or one that is not running, means.
+     *
+     * @return {!Promise<!Object>} The switches, as Omnia serves them.
+     */
+    async features() {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), FEATURES_TIMEOUT_MS);
+      try {
+        const response = await fetch(this.endpoints.features(), {
+          method: 'GET',
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`Features answered ${response.status}.`);
+        }
+        return await response.json();
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
     /**
@@ -140,7 +170,13 @@
      * @return {!Promise<!Object>} `{note_id, deck, note_type, renamed, summary}`.
      */
     save(text, mode) {
-      const body = {text: String(text || ''), mode: String(mode || '')};
+      // The client decides where the note goes: each clipper has its own deck and note type in
+      // Omnia. An older Omnia ignores the key and saves where Phrase Check says.
+      const body = {
+        text: String(text || ''),
+        mode: String(mode || ''),
+        client: OmniaEndpoints.CLIENT,
+      };
       return this._post(this.endpoints.save(), body, {
         timeoutMs: SAVE_TIMEOUT_MS,
         timedOut: OmniaErrorMessages.SAVE_TIMED_OUT,

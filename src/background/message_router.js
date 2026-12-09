@@ -42,6 +42,7 @@
       this._handlers = {
         'omnia-media': (message) => this._media(message),
         'omnia-lookup': (message) => this._lookup(message),
+        'omnia-features': () => this._features(),
         'omnia-generate': (message) => this._generate(message),
         'omnia-check': (message) => this._check(message),
         'omnia-save-check': (message) => this._saveCheck(message),
@@ -113,6 +114,20 @@
         // OmniaErrorMessages.lookup.
         const base = await this._lookupBase();
         return {ok: false, error: OmniaErrorMessages.lookup(err, base)};
+      }
+    }
+
+    /**
+     * Which of its buttons the clipper shows. A failure is an answer too (`ok: false`): the page
+     * then shows every button, as it did before Omnia had the switches.
+     * @private
+     */
+    async _features() {
+      try {
+        const client = new OmniaClient(await this._lookupBase());
+        return {ok: true, features: await client.features()};
+      } catch (err) {
+        return {ok: false, error: messageOf(err)};
       }
     }
 
