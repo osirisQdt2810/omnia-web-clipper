@@ -98,13 +98,33 @@
     }
 
     /**
-     * Draw the pill on screen again with the buttons the flags allow now (Omnia changed which
-     * to show while it was up). Nothing on screen: nothing to do.
+     * Draw the pill again with the buttons the flags allow now (Omnia changed which to show).
+     *
+     * Also when the pill is not on screen because every button was off, as long as the
+     * selection it was made for is still the page's: a switch turned on brings it back. A
+     * selection since gone or changed: nothing to do.
      */
     redraw() {
-      if (this._pending && document.getElementById(TOOLTIP_ID)) {
+      if (!this._pending) {
+        return;
+      }
+      if (document.getElementById(TOOLTIP_ID) || SelectionPill._isCurrent(this._pending)) {
         this._build(this._pending);
       }
+    }
+
+    /**
+     * Whether the page's selection is still the one ``capture`` was made from.
+     * @param {!Object} capture The capture behind the pill.
+     * @return {boolean}
+     * @private
+     */
+    static _isCurrent(capture) {
+      const selection = window.getSelection();
+      if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+        return false;
+      }
+      return ns.TextSnippets.collapseWhitespace(selection.toString()) === capture.selection;
     }
 
     /**

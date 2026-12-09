@@ -131,6 +131,34 @@ const tests = {
     assert.strictEqual(page.document.getElementById(TOOLTIP_ID), null);
   },
 
+  'a selection with every button off gets its pill once a switch is turned on': async () => {
+    const page = loadContentScript();
+    serveFeatures(page, {lookup: false, add_note: false, regenerate: false, fix_phrase: false});
+    page.document.fire('mouseup', {clientX: 40, clientY: 60, target: page.document.body});
+    await settle();
+    assert.strictEqual(page.document.getElementById(TOOLTIP_ID), null);
+
+    page.window.fire('focus');  // back from Anki, where "New notes" was switched on
+    serveFeatures(page, {lookup: false, add_note: true, regenerate: false, fix_phrase: false});
+
+    const titles = pillTitles(page);
+    assert.strictEqual(titles.length, 1, 'the pill did not come back: ' + titles.join(' | '));
+    assert.ok(/Add to Anki/.test(titles[0]));
+  },
+
+  'a switch turned on after the selection is gone brings no pill back': async () => {
+    const page = loadContentScript();
+    serveFeatures(page, {lookup: false, add_note: false, regenerate: false, fix_phrase: false});
+    page.document.fire('mouseup', {clientX: 40, clientY: 60, target: page.document.body});
+    await settle();
+
+    page.window.getSelection = () => ({rangeCount: 1, isCollapsed: true, toString: () => ''});
+    page.window.fire('focus');
+    serveFeatures(page, {lookup: false, add_note: true, regenerate: false, fix_phrase: false});
+
+    assert.strictEqual(page.document.getElementById(TOOLTIP_ID), null);
+  },
+
   'an Omnia that cannot answer leaves every button, as before': async () => {
     const page = loadContentScript();
     answer(page.chrome, pending(page.chrome, 'omnia-features'), {
