@@ -25,6 +25,13 @@ function loadEndpoints() {
 const OmniaEndpoints = loadEndpoints();
 
 const tests = {
+  'the features URL names the client': () => {
+    assert.strictEqual(
+      new OmniaEndpoints('http://127.0.0.1:8766/').features(),
+      'http://127.0.0.1:8766/features?client=web_clipper'
+    );
+  },
+
   'the lookup URL names the client': () => {
     const url = new OmniaEndpoints('http://127.0.0.1:8766/').lookup('give up');
     assert.ok(

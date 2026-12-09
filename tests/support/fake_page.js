@@ -232,8 +232,11 @@ function findById(element, id) {
 
 // -- the fake extension ----------------------------------------------------------------------
 
-/** A `chrome` that records every message and lets the test answer them in any order. */
-function makeChrome() {
+/**
+ * A `chrome` that records every message and lets the test answer them in any order.
+ * @param {!Object=} stored What `storage.sync` holds over the caller's defaults.
+ */
+function makeChrome(stored) {
   const sent = [];
   return {
     sent: sent,
@@ -248,7 +251,7 @@ function makeChrome() {
     storage: {
       sync: {
         get: function (defaults, callback) {
-          callback(Object.assign({}, defaults));
+          callback(Object.assign({}, defaults, stored));
         },
       },
       onChanged: {addListener: function () {}, removeListener: function () {}},
@@ -375,12 +378,13 @@ function makeAudioElement(options) {
  * comparable with a plain literal here, with the globals it reaches for passed in as arguments.
  *
  * @param {{audio: ?Object, element: ?Object}=} media What the page can play, if anything.
+ * @param {!Object=} stored What the extension's settings hold (`storage.sync`).
  * @return {!Object} `{document, chrome, window}` — the page the content script now drives.
  */
-function loadContentScript(media) {
+function loadContentScript(media, stored) {
   const scope = {};
   const document = makeDocument();
-  const chrome = makeChrome();
+  const chrome = makeChrome(stored);
   const win = scope;
   win.innerWidth = 1280;
   win.innerHeight = 800;

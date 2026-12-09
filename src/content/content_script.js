@@ -36,6 +36,11 @@
       this._flags = new ns.ClipperFlags(this._context, {
         onContextGone: () => this.teardown(),
         onPillDisallowed: () => this._pill.remove(),
+        // Omnia changed which buttons this clipper shows: what is on screen follows at once.
+        onOmniaChanged: () => {
+          this._pill.redraw();
+          this._lookup.redraw();
+        },
       });
       this._sender = new ns.CaptureSender(this._context, this._toast, {
         beforeSend: () => this._pill.remove(),
@@ -45,7 +50,8 @@
       this._lookup = new ns.LookupPanel(
         this._pointer,
         new ns.MediaButtons(new ns.MediaFetcher(), this._audio),
-        {onAdd: (capture) => this._sender.send(capture)}
+        {onAdd: (capture) => this._sender.send(capture)},
+        this._flags
       );
       this._correct = new ns.CorrectPanel(this._pointer);
       this._pill = new ns.SelectionPill(this._pointer, this._flags, {
@@ -63,6 +69,13 @@
       this._onOutsideMousedown = (event) => this._handleOutsideMousedown(event);
       this._onEscapeKeydown = (event) => this._handleEscapeKeydown(event);
       this._onScroll = () => this._pill.remove();
+      // Back from another window (Anki, most likely): ask Omnia again which buttons to show --
+      // unless the clipper is switched off, when it asks nobody anything.
+      this._onFocus = () => {
+        if (this._flags.pillAllowed()) {
+          this._flags.refreshOmnia(true);
+        }
+      };
       this._onRuntimeMessage = (message, sender, sendResponse) =>
         this._handleRuntimeMessage(message, sender, sendResponse);
     }
@@ -86,7 +99,12 @@
       // us first.
       window.__omniaClipperTeardown = () => this.teardown();
 
-      // Seed the enable flags as soon as the script loads.
+      if (typeof window.addEventListener === 'function') {
+        window.addEventListener('focus', this._onFocus);
+      }
+
+      // Seed the enable flags as soon as the script loads; once they allow a pill, that also
+      // asks Omnia which buttons to show.
       this._flags.refresh();
     }
 
@@ -109,6 +127,9 @@
       // orphans.
       document.removeEventListener('mousedown', this._onOutsideMousedown, true);
       document.removeEventListener('keydown', this._onEscapeKeydown);
+      if (typeof window.removeEventListener === 'function') {
+        window.removeEventListener('focus', this._onFocus);
+      }
       try {
         chrome.runtime.onMessage.removeListener(this._onRuntimeMessage);
       } catch (_e) {
@@ -166,6 +187,8 @@
       if (this._debounceTimer) {
         clearTimeout(this._debounceTimer);
       }
+      // Cheap and throttled: what Omnia says applies to the pill as soon as it answers.
+      this._flags.refreshOmnia(false);
       this._debounceTimer = setTimeout(() => {
         const capture = this._captures.build();
         if (capture) {

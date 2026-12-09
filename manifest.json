@@ -35,6 +35,7 @@
         "src/content/correct/view/correction.js",
         "src/content/correct/view/correct_renderer.js",
         "src/content/extension_context.js",
+        "src/content/omnia_features.js",
         "src/content/clipper_flags.js",
         "src/content/capture/text_snippets.js",
         "src/content/capture/capture_builder.js",

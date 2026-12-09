@@ -121,6 +121,26 @@ switch that turns the whole feature on.
 
 ---
 
+## Which buttons show (Omnia's Clippers page)
+
+Omnia decides which of this clipper's buttons appear. In Anki, open **Tools → Omnia → AI →
+Features → Clippers**; the **Web clipper** panel has four switches:
+
+- **🔍 Look words up** — the magnifier on the pill.
+- **(+) New notes with Smart Notes** — the **+** on the pill (and **Add to Anki** in the lookup
+  panel's "no card yet" state).
+- **↻ Regenerate from the lookup panel** — the ⟳ buttons and **Generate all** in the lookup
+  panel. It can only be on while the two switches above are on.
+- **🪄 Fix a phrase** — the wand. A phrase you save from the correction panel goes to the deck and
+  note type set under this switch.
+
+The clipper asks Omnia when a page loads, when the browser window comes back into focus, and at
+most every 30 seconds as the pill opens. If Omnia is not running, or is older than these
+switches, every button shows, as before. The extension's own **Lookup** toggle in Options still
+hides the magnifier and the wand on this browser.
+
+---
+
 ## Usage
 
 - **Double-click** a word → "+" appears near it → click to send just that word (with its sentence

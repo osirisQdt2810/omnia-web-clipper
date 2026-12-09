@@ -141,8 +141,28 @@ const tests = {
     assert.deepStrictEqual(JSON.parse(requests[0].init.body),
       {text: '  a phrase ', mode: 'spoken', refresh: true});
     assert.strictEqual(requests[1].url, BASE + '/check/save');
-    assert.deepStrictEqual(JSON.parse(requests[1].init.body), {text: 'a phrase', mode: ''});
+    // The save names the clipper: each one saves to its own deck and note type in Omnia.
+    assert.deepStrictEqual(JSON.parse(requests[1].init.body),
+      {text: 'a phrase', mode: '', client: 'web_clipper'});
     assert.ok(requests.every((r) => r.init.method === 'POST' && r.init.signal));
+  },
+
+  'the feature switches are a GET naming the clipper, under a deadline': async () => {
+    const served = {lookup: true, add_note: false, regenerate: false, fix_phrase: true};
+    const {OmniaClient, requests} = loadClient(() => ({
+      ok: true, status: 200, json: async () => served,
+    }));
+    assert.deepStrictEqual(await new OmniaClient(BASE).features(), served);
+    assert.strictEqual(requests[0].url, BASE + '/features?client=web_clipper');
+    assert.strictEqual(requests[0].init.method, 'GET');
+    assert.ok(requests[0].init.signal, 'a service that never answers must not hang the pill');
+  },
+
+  'an Omnia without the route is a failure the caller turns into every button': async () => {
+    const {OmniaClient} = loadClient(() => ({ok: false, status: 404}));
+    assert.strictEqual(
+      await rejection(new OmniaClient(BASE).features()), 'Features answered 404.'
+    );
   },
 
   'a lookup that is answered with a failure says the status': async () => {

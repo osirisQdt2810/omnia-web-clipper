@@ -94,7 +94,10 @@ function runWorker(options) {
       removeAll: function (cb) { if (cb) cb(); },
       create: function () {},
     },
-    tabs: {query: function () { return Promise.resolve([]); }, sendMessage: function () {}},
+    tabs: {
+      query: function () { return Promise.resolve([]); },
+      sendMessage: opts.tabMessage || function () {},
+    },
     scripting: {executeScript: function () { return Promise.resolve(); }},
   };
 
@@ -328,6 +331,69 @@ const tests = {
       worker.requests[0].url.indexOf('client=web_clipper') !== -1,
       'the add-on keys per-clipper settings on this parameter: ' + worker.requests[0].url
     );
+  },
+
+  'the feature switches are asked for naming the client, and handed on': async function () {
+    const served = {lookup: false, add_note: true, regenerate: false, fix_phrase: true};
+    const worker = runWorker({
+      settings: SETTINGS,
+      respond: function () { return jsonResponse(200, served); },
+    });
+    const response = await worker.send({type: 'omnia-features'});
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(response)), {ok: true, features: served});
+    assert.ok(/\/features\?client=web_clipper$/.test(worker.requests[0].url));
+  },
+
+  'an older Omnia without the switches is an answer, not a throw': async function () {
+    const worker = runWorker({
+      settings: SETTINGS,
+      respond: function () { return jsonResponse(404, {error: 'unknown endpoint'}); },
+    });
+    const response = await worker.send({type: 'omnia-features'});
+    assert.strictEqual(response.ok, false);
+  },
+
+  'right-click adds no note while New notes is off in Omnia': async function () {
+    const toasts = [];
+    const worker = runWorker({
+      settings: Object.assign({enabled: true}, SETTINGS),
+      respond: function () {
+        return jsonResponse(200, {lookup: true, add_note: false, regenerate: false,
+          fix_phrase: true});
+      },
+      tabMessage: function (_tab, message, cb) {
+        if (message.type === 'omnia-toast') toasts.push(message.message);
+        if (cb) cb();
+      },
+    });
+    const ns = worker.clipper;
+    let added = 0;
+    const menu = new ns.ContextMenu(new ns.SettingsStore(), {add: async () => { added += 1; }});
+
+    await menu._send({selectionText: 'run'}, {id: 3});
+
+    assert.strictEqual(added, 0, 'a note was added with the switch off');
+    assert.ok(/switched off/.test(toasts.join(' ')), toasts.join(' | '));
+    assert.ok(/\/features\?client=web_clipper$/.test(worker.requests[0].url));
+  },
+
+  'right-click still adds against an Omnia without the switches': async function () {
+    const worker = runWorker({
+      settings: Object.assign({enabled: true}, SETTINGS),
+      respond: function () { return jsonResponse(404, {error: 'unknown endpoint'}); },
+      tabMessage: function (_tab, message, cb) {
+        if (!cb) return;
+        cb(message.type === 'omnia-get-context'
+          ? {ok: true, context: {selection: 'run', sentence: 'I run.'}} : undefined);
+      },
+    });
+    const ns = worker.clipper;
+    let added = 0;
+    const menu = new ns.ContextMenu(new ns.SettingsStore(), {add: async () => { added += 1; }});
+
+    await menu._send({selectionText: 'run'}, {id: 3});
+
+    assert.strictEqual(added, 1, 'an older Omnia must not stop the right-click path');
   },
 
   '"Open in Anki" asks AnkiConnect for the note BY ID': async function () {

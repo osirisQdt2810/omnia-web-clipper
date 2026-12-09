@@ -17,6 +17,9 @@
   const LOOKUP_PATH = '/lookup';
   const CHECK_PATH = '/check';
   const SAVE_PATH = '/check/save';
+  // Which of its buttons this clipper shows (Omnia's Clippers page). An older Omnia has no
+  // such route, and the clipper then shows every button.
+  const FEATURES_PATH = '/features';
 
   /** The endpoints under one configured base URL. */
   class OmniaEndpoints {
@@ -53,6 +56,11 @@
         '&client=' +
         encodeURIComponent(CLIENT)
       );
+    }
+
+    /** @return {string} The full GET URL of this clipper's feature switches. */
+    features() {
+      return this.base + FEATURES_PATH + '?client=' + encodeURIComponent(CLIENT);
     }
 
     /** @return {string} The full POST URL of the regeneration endpoint. */
