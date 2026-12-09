@@ -394,6 +394,17 @@ function loadContentScript(media, stored) {
   if (media && media.element) {
     win.Audio = media.element.Audio;
   }
+  // Window listeners (focus), fired by hand: `page.window.fire('focus')`.
+  const windowListeners = {};
+  win.addEventListener = function (type, listener) {
+    (windowListeners[type] = windowListeners[type] || []).push(listener);
+  };
+  win.removeEventListener = function (type, listener) {
+    windowListeners[type] = (windowListeners[type] || []).filter((each) => each !== listener);
+  };
+  win.fire = function (type) {
+    (windowListeners[type] || []).slice().forEach((listener) => listener({type: type}));
+  };
   win.getSelection = function () {
     return {
       rangeCount: 1,
