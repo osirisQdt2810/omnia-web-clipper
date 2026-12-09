@@ -20,8 +20,9 @@
    * (frequent) selection handler stays synchronous. Seeded from storage on load and kept fresh
    * via chrome.storage.onChanged.
    *
-   * Also which buttons Omnia says this clipper shows (its Clippers page): asked at start, when
-   * the window regains focus, and at most every 30 s as the pill opens. Every button shows
+   * Also which buttons Omnia says this clipper shows (its Clippers page): asked once the toggles
+   * are read and allow a pill, when the window regains focus, and at most every 30 s as the
+   * pill opens -- never while the clipper is switched off. Every button shows
    * until Omnia answers, and whenever it cannot (not running, or too old to know).
    */
   class ClipperFlags {
@@ -123,7 +124,11 @@
             this.lookupEnabled = stored.lookupEnabled !== false;
             if (!this.enabled || !this.mouseEnabled) {
               this._hooks.onPillDisallowed();
+              return;
             }
+            // Only now, with the master and mouse toggles known on: a clipper switched off
+            // talks to nobody, Omnia included.
+            this.refreshOmnia(true);
           }
         );
       } catch (_e) {

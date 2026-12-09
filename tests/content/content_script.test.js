@@ -100,6 +100,15 @@ const tests = {
     assert.ok(pending(page.chrome, 'omnia-features'), 'Omnia was never asked');
   },
 
+  'a clipper switched off asks Omnia nothing': async () => {
+    const page = loadContentScript(undefined, {enabled: false});
+    page.document.fire('mouseup', {clientX: 40, clientY: 60, target: page.document.body});
+    await settle();
+
+    assert.strictEqual(pending(page.chrome, 'omnia-features'), null);
+    assert.strictEqual(page.chrome.sent.length, 0, 'a switched-off clipper sent a message');
+  },
+
   'a button switched off in Omnia is not on the pill': async () => {
     const page = loadContentScript();
     serveFeatures(page, {lookup: true, add_note: false, regenerate: false, fix_phrase: false});

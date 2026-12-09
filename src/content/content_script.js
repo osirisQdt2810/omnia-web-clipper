@@ -69,8 +69,13 @@
       this._onOutsideMousedown = (event) => this._handleOutsideMousedown(event);
       this._onEscapeKeydown = (event) => this._handleEscapeKeydown(event);
       this._onScroll = () => this._pill.remove();
-      // Back from another window (Anki, most likely): ask Omnia again which buttons to show.
-      this._onFocus = () => this._flags.refreshOmnia(true);
+      // Back from another window (Anki, most likely): ask Omnia again which buttons to show --
+      // unless the clipper is switched off, when it asks nobody anything.
+      this._onFocus = () => {
+        if (this._flags.pillAllowed()) {
+          this._flags.refreshOmnia(true);
+        }
+      };
       this._onRuntimeMessage = (message, sender, sendResponse) =>
         this._handleRuntimeMessage(message, sender, sendResponse);
     }
@@ -98,9 +103,9 @@
         window.addEventListener('focus', this._onFocus);
       }
 
-      // Seed the enable flags as soon as the script loads, and ask Omnia which buttons to show.
+      // Seed the enable flags as soon as the script loads; once they allow a pill, that also
+      // asks Omnia which buttons to show.
       this._flags.refresh();
-      this._flags.refreshOmnia(true);
     }
 
     /** Detach on a dead context: remove our UI and stop the selection handlers firing. */

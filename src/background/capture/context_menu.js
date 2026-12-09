@@ -68,6 +68,17 @@
         // Master toggle off: do nothing (mirrors the "+" path being hidden).
         return;
       }
+      // The same switch that hides the "+": New notes off in Omnia's Clippers page means this
+      // clipper adds no notes, whichever way it is asked. Fails open (an older Omnia: on).
+      const omnia = new ns.OmniaClient(settings.lookupUrl || ns.OmniaClient.DEFAULT_URL);
+      if (!(await omnia.allows('add_note'))) {
+        ContextMenu._notifyTab(
+          tab.id,
+          'New notes are switched off for this clipper in Omnia (AI → Features → Clippers).',
+          'error'
+        );
+        return;
+      }
       ContextMenu._notifyTab(tab.id, 'Sending to Anki…', 'pending');
       try {
         const capture = await ContextMenu._requestContext(tab.id, info.selectionText);

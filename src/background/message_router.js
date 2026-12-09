@@ -16,7 +16,7 @@
   const {AnkiConnectClient, OmniaClient, OmniaErrorMessages} = ns;
 
   // The lookup service's address when the settings carry none.
-  const DEFAULT_LOOKUP_URL = 'http://127.0.0.1:8766';
+  const DEFAULT_LOOKUP_URL = OmniaClient.DEFAULT_URL;
 
   /**
    * One error, as the sentence the panel shows.

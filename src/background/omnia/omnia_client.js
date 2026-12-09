@@ -46,6 +46,11 @@
       this.endpoints = new OmniaEndpoints(baseUrl);
     }
 
+    /** @return {string} Where Omnia's lookup service listens when the settings name nowhere. */
+    static get DEFAULT_URL() {
+      return 'http://127.0.0.1:8766';
+    }
+
     /** @return {number} The /generate budget, in milliseconds. */
     static get GENERATE_TIMEOUT_MS() {
       return GENERATE_TIMEOUT_MS;
@@ -103,6 +108,24 @@
         return await response.json();
       } finally {
         clearTimeout(timer);
+      }
+    }
+
+    /**
+     * Whether Omnia's switch ``feature`` (`add_note`, …) is on for this clipper.
+     *
+     * Fails open, as the pill does: no answer, an error or an older Omnia without the route
+     * means on, which is what every path did before the switches existed.
+     *
+     * @param {string} feature A key of the `/features` answer.
+     * @return {!Promise<boolean>}
+     */
+    async allows(feature) {
+      try {
+        const features = await this.features();
+        return !features || features[feature] !== false;
+      } catch (_e) {
+        return true;
       }
     }
 
