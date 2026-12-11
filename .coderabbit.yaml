@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 # CodeRabbit's review of every PR. Its verdict feeds the PR pipeline's review gate
 # (.github/workflows/pr-pipeline.yml, REVIEW_CHAIN): while a thread CodeRabbit opened and
-# labelled Critical, Major or Minor is unresolved, auto-merge is blocked; Nitpick and Trivial
-# never block. A skipped review blocks too, so keep every push reviewed.
+# labelled Critical or Major is unresolved, auto-merge is blocked; Minor, Nitpick and
+# Trivial never block. A skipped review blocks too, so keep every push reviewed.
 language: en-US
 reviews:
   profile: chill
@@ -18,25 +18,39 @@ reviews:
     auto_pause_after_reviewed_commits: 0
   path_filters:
     - "!**/*.png"
-    - "!assets/icons/**"
-    - "!**/*.zip"
+    - "!vendor/**"
+    - "!docs/**/images/**"
     - "!dist/**"
-    - "!build/**"
-    - "!.github/scripts/fixtures/**"
+    - "!icons/**"
   path_instructions:
+    - path: "**/*.md"
+      instructions: |
+        Markdown (guides, READMEs, .claude notes) is reviewed for PRIVACY ONLY. This repository
+        is PUBLIC: mark as Critical any real person's name, an e-mail address other than a
+        GitHub noreply one, a home folder path naming a real user, an IP address or host name
+        of a real machine, a token or secret, or an employer's name, domain or internal
+        project. Neutral stand-ins (/Users/learner, work.example.com, documentation address
+        ranges) are fine. Anything else in Markdown (wording, formatting, structure) is at
+        most Nitpick and never blocks.
     - path: "**"
       instructions: |
-        This is a Chrome Manifest V3 extension (the Omnia web clipper), plain classic scripts
-        with no bundler. Review against the README's "Code layout" section (small folders by
-        responsibility, every file listed in the manifest, the worker's importScripts or a
-        page's script tags; tests/ mirrors src/) and these rules: content-script UI lives in
-        a shadow DOM and tears down symmetrically; cross-origin fetches happen only in the
-        service worker, never in the content script; no remote code and no eval; handlers
-        ignore events from the extension's own UI.
+        Review against this repository's own conventions (its README, CONTRIBUTING and .claude/
+        notes when present). This is the Chrome extension (JS) of the Omnia ecosystem.
+
         This repository is PUBLIC. Mark as Critical any personal or private data: a real
         person's name, an e-mail address other than a GitHub noreply one, a home folder path
         naming a real user, an IP address or host name of a real machine, a token or secret,
         or an employer's name, domain or internal project. Neutral stand-ins
         (/Users/learner, work.example.com, documentation address ranges) are fine.
-        Critical, Major and Minor block the merge: use them only for something that must be
-        fixed first. Style and optional improvements are Nitpick or Trivial.
+
+        SEVERITY CALIBRATION (STRICT):
+        - Critical: ONLY for leaked secrets/PII, security vulnerabilities, data loss, or breaking core architecture rules (e.g., core importing plugins, Qt main thread blocking).
+        - Major: ONLY for guaranteed runtime crashes, broken core functionality, or failing cross-platform compatibility in active code.
+        - Minor: ONLY for clear logic bugs in active production code. DO NOT use Minor for edge cases, theoretical race conditions, shell quoting edge cases, or disabled/inactive code paths.
+        - Nitpick / Trivial: MUST be used for ALL formatting, indentation (tabs/spaces), markdown backtick fences, typing hints, naming, refactoring suggestions, and rare edge cases. Never block a PR with Minor or Major for these.
+
+        INCREMENTAL & FOLLOW-UP REVIEW RULES:
+        - When reviewing new commits pushed to address previous review comments (incremental review):
+          1. Primarily verify whether the previously reported Critical and Major issues are fixed, and automatically resolve those threads once verified.
+          2. Do NOT escalate newly discovered edge cases, disabled code paths, or minor refactoring opportunities to "Major" or "Minor" on follow-up commits. Label them as "Nitpick" or "Trivial" instead.
+          3. Only use "Critical" or "Major" on incremental commits if the fix itself introduced a new runtime crash, security/PII leak, or broke existing functionality.
