@@ -62,7 +62,7 @@ jobs:
   # claude) and the review gate, in parallel with the tests. Auto-merge reads its `verdict`.
   review:
     name: Review
-    uses: osirisQdt2810/omnia/.github/workflows/reusable-pr-review.yml@df5b74aac5943fcacd9de654e3c6b013a52f9be1
+    uses: osirisQdt2810/omnia/.github/workflows/reusable-pr-review.yml@b69faec19421b89e5d093733ec1fd387939763dd
     permissions:
       contents: read
       pull-requests: write
@@ -77,7 +77,7 @@ jobs:
         ## Content / Changes
         ## Test Plan
         ## Web clipper checklist
-      tools-ref: df5b74aac5943fcacd9de654e3c6b013a52f9be1
+      tools-ref: b69faec19421b89e5d093733ec1fd387939763dd
       shards: '{}'
       house-rules: |
         This is a Chrome Manifest V3 extension (the Omnia web clipper):
@@ -90,6 +90,27 @@ jobs:
         - Keep the two-button pill anchoring behavior consistent with the desktop clipper.
         - New behavior needs tests; changed behavior needs updated tests.
     secrets: inherit
+
+  # The open Tech debt items in the files this PR changes, as ONE sticky PR comment with
+  # ready-to-paste `Fixes td:<id>` lines (deleted when none apply; omnia's shared action in
+  # `mode: touched`). Informational: it never gates the merge. On every event of this
+  # workflow: a PR opened with a label fires `labeled` at once, which cancels the `opened` run.
+  tech-debt-touched:
+    name: Tech debt touched
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write
+    steps:
+      - name: List the open Tech debt items in the changed files
+        # Never fails the pipeline (the action also exits 0 on any error).
+        continue-on-error: true
+        uses: osirisQdt2810/omnia/.github/actions/tech-debt@b69faec19421b89e5d093733ec1fd387939763dd
+        with:
+          github-token: ${{ github.token }}
+          mode: touched
 
   merge:
     name: Auto-merge
@@ -148,6 +169,6 @@ jobs:
       - name: Update the Tech debt issue
         # Never fails the pipeline (the collector also exits 0 on any error).
         continue-on-error: true
-        uses: osirisQdt2810/omnia/.github/actions/tech-debt@df5b74aac5943fcacd9de654e3c6b013a52f9be1
+        uses: osirisQdt2810/omnia/.github/actions/tech-debt@b69faec19421b89e5d093733ec1fd387939763dd
         with:
           github-token: ${{ github.token }}
