@@ -17,19 +17,26 @@ on:
 
 # One round per PR at a time, queued, never cancelled: overlapping replies must not
 # double-post, and each round judges only the replies no verdict on the head answers yet.
+# `queue: max` keeps every pending round in FIFO order: by default a newer run (even one the
+# job's `if` then skips, like a non-automerge label or a plain comment) cancels the pending one.
 concurrency:
   group: review-rounds-${{ github.event.pull_request.number || github.event.issue.number }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   rounds:
     name: Rounds
     # A cheap pre-filter (review_gate.rounds decides): never a bot (the gate's own replies
-    # cannot loop), and only replies, PR commands or the automerge label.
+    # cannot loop), and only replies, PR commands or the automerge label. `branches:` works
+    # only on the `pull_request` trigger, so a reply checks its PR's base here; an issue_comment
+    # payload carries no base branch, but its round acts only on the gate's threads and the
+    # head's PR-pipeline run, which exist only for a PR into main.
     if: >-
       ${{ github.event.sender.type != 'Bot'
           && ((github.event_name == 'pull_request_review_comment'
-               && github.event.comment.in_reply_to_id)
+               && github.event.comment.in_reply_to_id
+               && github.event.pull_request.base.ref == 'main')
               || (github.event_name == 'issue_comment' && github.event.issue.pull_request
                   && (startsWith(github.event.comment.body, '/review')
                       || startsWith(github.event.comment.body, '/adjudicate')))
