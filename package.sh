@@ -22,6 +22,7 @@ zip -r "$out" . \
   -x ".gitignore" \
   -x ".github" \
   -x ".github/*" \
+  -x ".coderabbit.yaml" \
   -x "tests" \
   -x "tests/*" \
   -x "assets/icons/icon.svg" \
@@ -30,4 +31,4 @@ zip -r "$out" . \
   -x "*.zip" >/dev/null
 
 echo "Built $out"
-echo "Upload this zip at https://chrome.google.com/webstore/devconsole (see README §10)."
+echo "Upload this zip at https://chrome.google.com/webstore/devconsole."
