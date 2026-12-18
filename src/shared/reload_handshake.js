@@ -1,7 +1,7 @@
 /**
  * @fileoverview Omnia Web Clipper - the reload handshake with the Omnia add-on.
  *
- * Omnia's Integrations tab has a "Reload" button. Chrome gives an outside process no way to
+ * Omnia's Clippers page has a "Reload" button. Chrome gives an outside process no way to
  * reload an unpacked extension -- chrome:// URLs are dropped from the command line, and
  * Extensions.loadUnpacked over DevTools is session-only -- but it does let one open an
  * extension's OWN page. So Omnia opens options.html with ?omnia-reload=1, that page stores a

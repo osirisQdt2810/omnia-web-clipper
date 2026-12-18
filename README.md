@@ -22,8 +22,8 @@ same AnkiConnect contract.
 3. **Load unpacked** → select this `omnia-web-clipper/` folder.
 4. Pin the **Omnia Web Clipper** icon if you like (puzzle-piece menu → pin).
 
-To build a distributable zip instead, run `./package.sh` — it produces an upload-ready zip for the
-Chrome Web Store (see the distribution notes). Chrome can't sideload a raw `.zip` by drag-and-drop;
+To build a distributable zip instead, run `./package.sh` — it writes an upload-ready zip for the
+Chrome Web Store next to this folder. Chrome can't sideload a raw `.zip` by drag-and-drop;
 to sideload, unzip it and use **Load unpacked** on the extracted folder.
 
 > The extension needs no build step — it is plain MV3 JS/HTML.
@@ -81,18 +81,23 @@ AnkiConnect only once.
 Click the extension icon → **Options** (or right-click → Options). Everything is populated live
 from AnkiConnect:
 
+- **Enabled**, **Double-click "+"** and **Look up in Anki** — switch the whole clipper, the
+  floating **+**, and the magnifier (with the wand) off on this browser.
 - **AnkiConnect URL** — default `http://127.0.0.1:8765`.
 - **API key** — only if your AnkiConnect config sets one.
 - **Deck** — dropdown from `deckNames` (created if missing on add).
 - **Note type** — dropdown from `modelNames`; changing it reloads the field list.
-- **Field map** — for the note type's fields, choose which capture value (`word` / `context`) fills
-  each (or *skip*). If the first field is left empty, the word auto-fills it so Anki never rejects
-  an "empty" note.
+- **Allow duplicate notes** — on by default; off makes AnkiConnect refuse a note whose first field already exists.
+- **Field mapping** — each captured value (`selection`, `sentence`, `context`, `context_full`,
+  `url`, `pageTitle`) goes to one of the note type's fields, or is skipped. Map `selection` to
+  Omnia's base field. If the first field is left empty, the selection auto-fills it so Anki never
+  rejects an "empty" note.
 - **Tags** — extra tags added to every note (comma-separated).
 - **Auto-generate (Omnia)** — when on, tags the note `omnia-autogen` so the add-on's gateway
   generates the remaining fields. On by default.
 - **Lookup service URL** — where Omnia's own loopback service listens; default
-  `http://127.0.0.1:8766`. This is *not* AnkiConnect.
+  `http://127.0.0.1:8766`. This is *not* AnkiConnect. Change it only when you changed the
+  **Port** under **Connection service** on Omnia's **Clippers** page.
 
 ---
 
@@ -115,7 +120,7 @@ panel does, this one does:
   you are looking at*.
 
 A ⟳ that cannot act is dimmed rather than hidden, and it says why: no Smart Notes rule fills this
-field, the rule is switched off, another field has to be generated first, and so on. When Omnia's
+field, the rule is switched off, another field has to be generated first, and so on. When Smart Notes'
 **"Regenerate from clippers"** option is off, every control is inert and says so — that is the one
 switch that turns the whole feature on.
 
@@ -149,7 +154,8 @@ hides the magnifier and the wand on this browser.
 - **Right-click a selection → "Send to Anki (Omnia)"** — same flow via the context menu.
 - The extension **popup** (toolbar icon) shows status and a quick enable/disable toggle.
 
-The word becomes Omnia's **base field**; the sentence/context goes into the mapped context field.
+The selection goes into the field mapped to it (Omnia's **base field**); the sentence and context
+go into the fields mapped to them.
 
 ---
 
@@ -162,10 +168,11 @@ The clipper tags each note with its **source tag `omnia-web-clipper`** plus **`o
 ["omnia-web-clipper", "omnia-autogen"]
 ```
 
-The Omnia add-on ships a `web_clipper` integration keyed on that source tag; enable its toggle
-in **Tools → Omnia**, then open the **Smart Notes** plugin's **Configure** → **Integrations** tab.
-The add-on's gateway then auto-generates the card from the base word + context. (The desktop
-clipper uses `omnia-desktop-clipper` with its own toggle.)
+The Omnia add-on ships a `web_clipper` integration keyed on that source tag. On Omnia's
+**Clippers** page (**Tools → Omnia → AI → Features → Clippers**), tick the box under
+**(+) New notes with Smart Notes** in the Web clipper's panel: it is off until you tick it. Smart
+Notes then fills the card from the base word + context, for the note types it is set up for. (The
+desktop clipper uses `omnia-desktop-clipper` with its own box.)
 
 ---
 
@@ -175,12 +182,12 @@ clipper uses `omnia-desktop-clipper` with its own toggle.)
   `webCorsOriginList` (see AnkiConnect setup). Restart Anki after editing its config.
 - **"cannot create note because it is empty"** → the note type's first field wasn't mapped; the
   clipper auto-fills it with the word, but double-check the field map in Options.
-- **No card fields generated** → enable the *Omnia Web Clipper* integration in **Tools → Omnia →
-  Smart Notes → Configure → Integrations**, and configure Smart Notes for that note type.
+- **No card fields generated** → tick the box under **(+) New notes with Smart Notes** in the Web
+  clipper's panel on Omnia's **Clippers** page, and set Smart Notes up for that note type.
 - **"+" doesn't appear** → the extension can't inject into some pages (e.g. `chrome://` pages, the
   Web Store, PDFs opened in the built-in viewer). Reload the page after installing/updating.
-- **Regenerating says "Regenerate from clippers" is off** → turn that option on in **Tools → Omnia
-  → Smart Notes → Configure → Options → General**, then look the word up again.
+- **Regenerating says "Regenerate from clippers" is off** → turn that option on in Smart Notes'
+  **⚙ Options → General**, then look the word up again.
 - **Regenerating says Smart Notes is not available** → the Smart Notes plugin is off in **Tools →
   Omnia**, or Anki is busy with something else. Enable it and retry.
 - **Regenerating says Omnia asked it to authenticate (401)** → the Omnia in Anki is older than
