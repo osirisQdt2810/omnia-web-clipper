@@ -9,7 +9,7 @@
  *      (ContextMenu).
  *
  * It also proxies every request the page's panels need made (lookup, regenerate, correct, save,
- * media, "Open in Anki"), and finishes Omnia's reload handshake.
+ * translate, media, "Open in Anki"), and finishes Omnia's reload handshake.
  *
  * A classic service worker: the collaborators are classic scripts, loaded below with
  * importScripts (paths relative to THIS file), each attaching its class to the one global

@@ -59,6 +59,8 @@
 
       return {
         selection: selectedText,
+        // The same text with its line breaks, for Translate: paragraphs stay paragraphs.
+        selectionLines: selection.toString().trim(),
         sentence: sentence,
         context: context,
         // Combined disambiguation input: the exact sentence first (precise usage), then the

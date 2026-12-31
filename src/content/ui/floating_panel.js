@@ -1,5 +1,5 @@
 /**
- * @fileoverview Omnia Web Clipper - what the lookup and correction panels have in common.
+ * @fileoverview Omnia Web Clipper - what the clipper's panels have in common.
  *
  * Loaded as a content script after pointer_tracker.js, before the panels that extend it.
  * Attaches its class to the `OmniaClipper` namespace.

@@ -2,8 +2,8 @@
  * @fileoverview Omnia Web Clipper - the client of the Omnia add-on's loopback service.
  *
  * Every call happens in the SERVICE WORKER. The write ones have to: the add-on refuses any
- * /generate, /check or /check/save request a web page could have initiated, because those spend
- * the user's LLM credits or write to their collection. See README.
+ * /generate, /check, /check/save or /translate request a web page could have initiated, because
+ * those spend the user's LLM credits or write to their collection. See README.
  *
  * Loaded into the service worker after omnia_endpoints.js and omnia_error_messages.js. Attaches
  * its class to the `OmniaClipper` namespace.
@@ -29,6 +29,9 @@
   // check after a pause was cut off a few seconds before its answer arrived. Three minutes covers
   // a wake-up plus the answer.
   const CHECK_TIMEOUT_MS = 180000;
+
+  // How long one /translate may take: one model call on a selection, so the check's budget.
+  const TRANSLATE_TIMEOUT_MS = CHECK_TIMEOUT_MS;
 
   // How long one save may take. Short, and nothing like the check's budget: this asks Anki to
   // write a note, which is fast, and the only slow part is waiting for a busy main thread —
@@ -61,6 +64,11 @@
       return CHECK_TIMEOUT_MS;
     }
 
+    /** @return {number} The /translate budget, in milliseconds. */
+    static get TRANSLATE_TIMEOUT_MS() {
+      return TRANSLATE_TIMEOUT_MS;
+    }
+
     /** @return {number} The /check/save budget, in milliseconds. */
     static get SAVE_TIMEOUT_MS() {
       return SAVE_TIMEOUT_MS;
@@ -87,7 +95,7 @@
 
     /**
      * Ask Omnia which of its buttons this clipper shows (`{lookup, add_note, regenerate,
-     * fix_phrase}`).
+     * fix_phrase, translate}`).
      *
      * Throws on anything but a 200: the caller shows every button then, which is what an older
      * Omnia without the route, or one that is not running, means.
@@ -205,6 +213,33 @@
         timedOut: OmniaErrorMessages.SAVE_TIMED_OUT,
         describe: OmniaErrorMessages.save,
         what: 'the save request',
+      });
+    }
+
+    /**
+     * Ask Omnia to translate a selection. Returns the parsed answer or throws an
+     * already-actionable Error.
+     *
+     * From the SERVICE WORKER, like the check and for the same reason: it spends the user's LLM
+     * credits.
+     *
+     * @param {string} text The selected text.
+     * @param {string} target The language to translate into, by its English name.
+     * @param {boolean=} refresh True to ignore the remembered answer and ask again.
+     * @return {!Promise<!Object>} `{text, translation, target, source}`.
+     */
+    translate(text, target, refresh) {
+      const body = {
+        text: String(text || ''),
+        target: String(target || ''),
+        client: OmniaEndpoints.CLIENT,
+        refresh: Boolean(refresh),
+      };
+      return this._post(this.endpoints.translate(), body, {
+        timeoutMs: TRANSLATE_TIMEOUT_MS,
+        timedOut: OmniaErrorMessages.TRANSLATE_TIMED_OUT,
+        describe: OmniaErrorMessages.translate,
+        what: 'the translation request',
       });
     }
 

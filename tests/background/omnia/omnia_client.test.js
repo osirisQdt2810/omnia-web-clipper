@@ -147,6 +147,30 @@ const tests = {
     assert.ok(requests.every((r) => r.init.method === 'POST' && r.init.signal));
   },
 
+  'a translation posts the text, the language and the clipper': async () => {
+    const {OmniaClient, requests} = loadClient(() => ({
+      ok: true, status: 200, json: async () => ({translation: 'x'}),
+    }));
+    await new OmniaClient(BASE + '/').translate('one\ntwo', 'Vietnamese');
+    assert.strictEqual(requests[0].url, BASE + '/translate');
+    assert.strictEqual(requests[0].init.method, 'POST');
+    assert.deepStrictEqual(JSON.parse(requests[0].init.body),
+      {text: 'one\ntwo', target: 'Vietnamese', client: 'web_clipper', refresh: false});
+  },
+
+  'a translation has its own words for a missed deadline and a bad answer': async () => {
+    const late = loadClient(() => { throw abortError(); });
+    assert.strictEqual(
+      await rejection(new late.OmniaClient(BASE).translate('x', 'Thai')),
+      late.OmniaErrorMessages.TRANSLATE_TIMED_OUT
+    );
+    const odd = loadClient(notJson);
+    assert.strictEqual(
+      await rejection(new odd.OmniaClient(BASE).translate('x', 'Thai')),
+      'Omnia returned a non-JSON answer to the translation request.'
+    );
+  },
+
   'the feature switches are a GET naming the clipper, under a deadline': async () => {
     const served = {lookup: true, add_note: false, regenerate: false, fix_phrase: true};
     const {OmniaClient, requests} = loadClient(() => ({

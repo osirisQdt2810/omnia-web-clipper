@@ -396,6 +396,39 @@ const tests = {
     assert.strictEqual(added, 1, 'an older Omnia must not stop the right-click path');
   },
 
+  'a translation goes out from the worker, and its answer comes back whole': async function () {
+    const served = {text: 'run', translation: 'chạy', target: 'Vietnamese', source: 'English'};
+    const worker = runWorker({
+      settings: SETTINGS,
+      respond: function () { return jsonResponse(200, served); },
+    });
+    const response = await worker.send({
+      type: 'omnia-translate', text: 'run', target: 'Vietnamese', refresh: false,
+    });
+    assert.strictEqual(worker.requests[0].url, 'http://127.0.0.1:8766/translate');
+    assert.deepStrictEqual(JSON.parse(worker.requests[0].init.body),
+      {text: 'run', target: 'Vietnamese', client: 'web_clipper', refresh: false});
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(response)), {ok: true, result: served});
+  },
+
+  'each way a translation fails reaches the panel as its own sentence': async function () {
+    const fail = async (respond) => {
+      const worker = runWorker({settings: SETTINGS, respond: respond});
+      const response = await worker.send({type: 'omnia-translate', text: 'x', target: 'Thai'});
+      assert.strictEqual(response.ok, false);
+      return response.error;
+    };
+    assert.ok(/^Update Omnia to translate/.test(
+      await fail(() => jsonResponse(404, {error: 'unknown endpoint'}))));
+    assert.strictEqual(
+      await fail(() => jsonResponse(502, {error: 'The model is out of credit.'})),
+      'The model is out of credit.');
+    assert.strictEqual(
+      await fail(() => jsonResponse(503, {error: 'Translate is off.'})), 'Translate is off.');
+    assert.ok(/Make sure Anki is running/.test(
+      await fail(() => { throw new TypeError('Failed to fetch'); })));
+  },
+
   '"Open in Anki" asks AnkiConnect for the note BY ID': async function () {
     const worker = runWorker({
       settings: SETTINGS,

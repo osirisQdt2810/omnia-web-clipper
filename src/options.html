@@ -68,10 +68,13 @@
       .row label {
         margin: 0;
       }
-      .row .hint {
-        grid-column: 2;
+      .hint {
         font-size: 11px;
         color: #7a828c;
+        margin-top: 4px;
+      }
+      .row .hint {
+        grid-column: 2;
         margin-top: -2px;
       }
       /* Green On/Off pill toggle, styled like the Dictionary Helper screenshots. */
@@ -260,6 +263,12 @@
           <span class="knob"></span>
         </button>
       </div>
+      <label for="translateInto">Translate into</label>
+      <select id="translateInto"></select>
+      <div class="hint">
+        The language the translate button gives you. The panel can switch to another one for a
+        single selection. Needs "Translate" on in Omnia's Clippers page.
+      </div>
       <div class="checkbox-row">
         <input type="checkbox" id="autogen" />
         <label for="autogen" style="margin: 0">Auto-generate in Omnia (adds the "omnia-autogen" tag)</label>
@@ -351,6 +360,7 @@
     <div id="testOutput"></div>
 
     <script src="shared/settings_store.js"></script>
+    <script src="shared/translate_languages.js"></script>
     <script src="shared/anki_connect_client.js"></script>
     <script src="shared/reload_handshake.js"></script>
     <script src="pages/options/reload_request.js"></script>

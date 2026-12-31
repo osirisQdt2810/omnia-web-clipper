@@ -54,11 +54,14 @@
         this._flags
       );
       this._correct = new ns.CorrectPanel(this._pointer);
+      this._translate = new ns.TranslatePanel(this._pointer, this._flags);
+      this._panels = [this._lookup, this._correct, this._translate];
       this._pill = new ns.SelectionPill(this._pointer, this._flags, {
         dismissPanels: () => this._closePanels(),
         onAdd: (capture) => this._sender.send(capture),
         onLookup: (capture) => this._lookup.open(capture),
         onCorrect: (text) => this._correct.open(text, '', false),
+        onTranslate: (text) => this._translate.open(text),
       });
 
       // Debounce so dragging a selection does not spawn a pill on every mousemove.
@@ -145,25 +148,24 @@
     /**
      * Close whichever panel is open.
      *
-     * The two are alternatives over the same selection, never both at once, so everything that
+     * They are alternatives over the same selection, never two at once, so everything that
      * means "dismiss the popover" -- Escape, an outside click, a fresh selection -- says this
-     * rather than naming one of them and leaving the other on screen.
+     * rather than naming one of them and leaving another on screen.
      *
      * @private
      */
     _closePanels() {
-      this._lookup.close();
-      this._correct.close();
+      this._panels.forEach((panel) => panel.close());
     }
 
     /**
-     * Whether ``node`` belongs to the clipper's own UI (the pill or either panel).
+     * Whether ``node`` belongs to the clipper's own UI (the pill or a panel).
      * @param {?Node} node The event target.
      * @return {boolean}
      * @private
      */
     _isOwnUi(node) {
-      return this._pill.owns(node) || this._lookup.owns(node) || this._correct.owns(node);
+      return this._pill.owns(node) || this._panels.some((panel) => panel.owns(node));
     }
 
     /**
@@ -200,14 +202,13 @@
     }
 
     /**
-     * Dismiss the pill, and either panel, on a press outside them.
+     * Dismiss the pill, and any panel, on a press outside them.
      * @param {!Event} event The mousedown.
      * @private
      */
     _handleOutsideMousedown(event) {
       this._pill.dismissOutside(event.target);
-      this._lookup.dismissOutside(event.target);
-      this._correct.dismissOutside(event.target);
+      this._panels.forEach((panel) => panel.dismissOutside(event.target));
     }
 
     /**

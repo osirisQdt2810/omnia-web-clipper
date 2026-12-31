@@ -8,7 +8,7 @@
   'use strict';
 
   const ns = (root.OmniaClipper = root.OmniaClipper || {});
-  const {OmniaFeatures} = ns;
+  const {OmniaFeatures, TranslateLanguages} = ns;
 
   // How long Omnia's answer about the buttons is trusted before the pill asks again. Asked
   // afresh, too, whenever the page's window comes back into focus -- the usual way back from
@@ -22,8 +22,10 @@
    *
    * Also which buttons Omnia says this clipper shows (its Clippers page): asked once the toggles
    * are read and allow a pill, when the window regains focus, and at most every 30 s as the
-   * pill opens -- never while the clipper is switched off. Every button shows
+   * pill opens -- never while the clipper is switched off. Every button but Translate shows
    * until Omnia answers, and whenever it cannot (not running, or too old to know).
+   *
+   * And the "Translate into" setting, for the same reason: it is in hand when a panel opens.
    */
   class ClipperFlags {
     /**
@@ -40,7 +42,9 @@
       this.mouseEnabled = true;
       this.lookupEnabled = true;
       /** Which buttons Omnia says to show (OmniaFeatures). */
-      this.omnia = OmniaFeatures.ALL_ON;
+      this.omnia = OmniaFeatures.DEFAULTS;
+      /** The language a selection is translated into, by its English name. */
+      this.translateInto = TranslateLanguages.DEFAULT;
       this._omniaAskedAt = 0;
       // Named (bound once) so the teardown can removeListener it.
       this.onStorageChanged = (changes, area) => this._onStorageChanged(changes, area);
@@ -69,6 +73,11 @@
       return this.lookupEnabled && this.omnia.fixPhrase;
     }
 
+    /** @return {boolean} Whether it carries Translate. Under the lookup toggle, as the wand is. */
+    translateAllowed() {
+      return this.lookupEnabled && this.omnia.translate;
+    }
+
     /** @return {boolean} Whether the lookup panel offers regenerating. */
     regenerateAllowed() {
       return this.omnia.regenerate;
@@ -90,7 +99,7 @@
       }
       try {
         chrome.runtime.sendMessage({type: 'omnia-features'}, (response) => {
-          // Read, so Chrome logs no "Unchecked runtime.lastError"; a lost answer is all on.
+          // Read, so Chrome logs no "Unchecked runtime.lastError"; a lost answer is the defaults.
           const lost = chrome.runtime.lastError;
           const next = OmniaFeatures.fromAnswer(lost ? null : response);
           if (OmniaFeatures.same(next, this.omnia)) {
@@ -114,7 +123,8 @@
       }
       try {
         chrome.storage.sync.get(
-          {enabled: true, mouseEnabled: true, lookupEnabled: true},
+          {enabled: true, mouseEnabled: true, lookupEnabled: true,
+            translateInto: TranslateLanguages.DEFAULT},
           (stored) => {
             if (chrome.runtime.lastError) {
               return;
@@ -122,6 +132,7 @@
             this.enabled = stored.enabled !== false;
             this.mouseEnabled = stored.mouseEnabled !== false;
             this.lookupEnabled = stored.lookupEnabled !== false;
+            this.translateInto = TranslateLanguages.read(stored.translateInto);
             if (!this.enabled || !this.mouseEnabled) {
               this._hooks.onPillDisallowed();
               return;
@@ -145,6 +156,9 @@
     _onStorageChanged(changes, area) {
       if (area !== 'sync') {
         return;
+      }
+      if (changes.translateInto) {
+        this.translateInto = TranslateLanguages.read(changes.translateInto.newValue);
       }
       if (changes.enabled || changes.mouseEnabled) {
         this.refresh();

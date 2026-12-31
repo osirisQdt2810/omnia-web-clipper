@@ -17,6 +17,7 @@
   const LOOKUP_PATH = '/lookup';
   const CHECK_PATH = '/check';
   const SAVE_PATH = '/check/save';
+  const TRANSLATE_PATH = '/translate';
   // Which of its buttons this clipper shows (Omnia's Clippers page). An older Omnia has no
   // such route, and the clipper then shows every button.
   const FEATURES_PATH = '/features';
@@ -76,6 +77,11 @@
     /** @return {string} The full POST URL for saving a correction as a note. */
     save() {
       return this.base + SAVE_PATH;
+    }
+
+    /** @return {string} The full POST URL of the translation endpoint. */
+    translate() {
+      return this.base + TRANSLATE_PATH;
     }
   }
 

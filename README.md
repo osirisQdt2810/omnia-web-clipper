@@ -82,7 +82,8 @@ Click the extension icon → **Options** (or right-click → Options). Everythin
 from AnkiConnect:
 
 - **Enabled**, **Double-click "+"** and **Look up in Anki** — switch the whole clipper, the
-  floating **+**, and the magnifier (with the wand) off on this browser.
+  floating **+**, and the magnifier (with the wand and Translate) off on this browser.
+- **Translate into** — the language the translate button gives you; Vietnamese by default.
 - **AnkiConnect URL** — default `http://127.0.0.1:8765`.
 - **API key** — only if your AnkiConnect config sets one.
 - **Deck** — dropdown from `deckNames` (created if missing on add).
@@ -126,10 +127,19 @@ switch that turns the whole feature on.
 
 ---
 
+## Translate a selection
+
+Select text and press the indigo **translate** button on the pill: a panel shows the translation, with
+**Copy** under it. It opens in the language set as **Translate into** in Options; the picker at the
+top of the panel translates the same text into another language, for that panel only. The button
+shows only when the Omnia in Anki can translate and its switch is on.
+
+---
+
 ## Which buttons show (Omnia's Clippers page)
 
 Omnia decides which of this clipper's buttons appear. In Anki, open **Tools → Omnia → AI →
-Features → Clippers**; the **Web clipper** panel has four switches:
+Features → Clippers**; the **Web clipper** panel has these switches:
 
 - **🔍 Look words up** — the magnifier on the pill.
 - **(+) New notes with Smart Notes** — the **+** on the pill (and **Add to Anki** in the lookup
@@ -138,11 +148,12 @@ Features → Clippers**; the **Web clipper** panel has four switches:
   panel. It can only be on while the two switches above are on.
 - **🪄 Fix a phrase** — the wand. A phrase you save from the correction panel goes to the deck and
   note type set under this switch.
+- **Translate** — the translate button.
 
 The clipper asks Omnia when a page loads, when the browser window comes back into focus, and at
 most every 30 seconds as the pill opens. If Omnia is not running, or is older than these
-switches, every button shows, as before. The extension's own **Lookup** toggle in Options still
-hides the magnifier and the wand on this browser.
+switches, every button except Translate shows, as before. The extension's own **Look up in Anki**
+toggle in Options still hides the magnifier, the wand and Translate on this browser.
 
 ---
 
@@ -198,6 +209,8 @@ desktop clipper uses `omnia-desktop-clipper` with its own box.)
   means the request did not come from this extension's service worker. Reload the extension on
   `chrome://extensions` and retry; if it persists, regenerate from Anki itself and open an issue.
   (Looking a word up is unaffected — the add-on does not gate reads on the header.)
+- **The translate button is missing** → update Omnia, and turn **Translate** on in its **Clippers**
+  page. It is also hidden while Anki is closed.
 - **Regenerating gives up after 5 minutes** → the request is budgeted like the desktop clipper's.
   Omnia may well finish it anyway; look the word up again to see what the note holds.
 
@@ -211,7 +224,8 @@ omnia-web-clipper/
 ├── src/
 │   ├── options.html         # options page (Omnia's installer opens it by this exact path)
 │   ├── popup.html           # toolbar popup (status + enable toggle)
-│   ├── shared/              # loaded by the worker AND the pages: settings, AnkiConnect, reload handshake
+│   ├── shared/              # loaded by the worker AND the pages: settings, AnkiConnect, reload handshake,
+│   │                        #   translation languages (also loaded by the content script)
 │   ├── background/          # the service worker
 │   │   ├── worker.js        #   entry point: importScripts + wiring
 │   │   ├── message_router.js, keep_alive.js
@@ -227,7 +241,8 @@ omnia-web-clipper/
 │       ├── capture/         #   selection -> capture payload, sending it
 │       ├── ui/              #   pill, toast, panel shell + styles, escaping
 │       ├── lookup/          #   the lookup panel; view/ (pure model + markup), media/
-│       └── correct/         #   the correction panel; view/ (pure)
+│       ├── correct/         #   the correction panel; view/ (pure)
+│       └── translate/       #   the translation panel; view/ (pure)
 ├── assets/
 │   └── icons/               # extension icons
 ├── tests/                   # plain Node + `assert` (no framework), mirroring src/; support/ holds fixtures
