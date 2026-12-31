@@ -17,7 +17,7 @@
   'use strict';
 
   const ns = (root.OmniaClipper = root.OmniaClipper || {});
-  const {SettingsStore, AnkiConnectClient, ReloadHandshake, ReloadRequest} = ns;
+  const {SettingsStore, TranslateLanguages, AnkiConnectClient, ReloadHandshake, ReloadRequest} = ns;
 
   const CAPTURE_KEYS = [
     'selection',
@@ -168,6 +168,8 @@
       el('lookupToggle').setAttribute('aria-checked', String(s.lookupEnabled !== false));
       el('lookupUrl').value = s.lookupUrl || 'http://127.0.0.1:8766';
       el('autogen').checked = s.autogen !== false;
+      OptionsPage.fillSelect(el('translateInto'), TranslateLanguages.ALL,
+        TranslateLanguages.read(s.translateInto), {includeSkip: false});
 
       // Seed the dropdowns with the stored values so the page is usable even
       // before a successful connection; Test connection replaces these lists.
@@ -202,6 +204,7 @@
         lookupEnabled: el('lookupToggle').getAttribute('aria-checked') === 'true',
         lookupUrl: el('lookupUrl').value.trim() || 'http://127.0.0.1:8766',
         autogen: el('autogen').checked,
+        translateInto: TranslateLanguages.read(el('translateInto').value),
         deckName: el('deckName').value.trim() || 'Omnia Capture',
         modelName: el('modelName').value.trim() || 'Basic',
         allowDuplicate: el('allowDuplicate').checked,

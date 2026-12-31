@@ -21,6 +21,7 @@
     // from AnkiConnect, and reached from the background worker (see OmniaClient.lookup).
     lookupUrl: 'http://127.0.0.1:8766',
     lookupEnabled: true, // Show the magnifier next to the "+".
+    translateInto: 'Vietnamese', // The language Translate gives, by its English name.
     apiKey: '', // AnkiConnect "apiKey" option; empty when AnkiConnect apiKey is null.
     enabled: true, // Master on/off. When false, no "+" and no context-menu action.
     mouseEnabled: true, // Double-click "+" tooltip on/off (the right-click menu is unaffected).

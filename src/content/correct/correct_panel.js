@@ -7,7 +7,7 @@
  * phrase rewritten with the changes marked. The markup is built by correct/view/, which is where
  * the testable part is.
  *
- * Loaded as a content script after the correction view modules and floating_panel.js. Attaches
+ * Loaded as a content script after the correction view modules and answer_panel.js. Attaches
  * its class to the `OmniaClipper` namespace.
  */
 
@@ -15,42 +15,25 @@
   'use strict';
 
   const ns = (root.OmniaClipper = root.OmniaClipper || {});
-  const {Correction, CorrectRenderer, ExtensionContext, FloatingPanel, PanelStyles} = ns;
+  const {AnswerPanel, Correction, CorrectRenderer, ExtensionContext, PanelStyles} = ns;
 
   const CORRECT_PANEL_ID = 'omnia-clipper-correct-panel';
   const PANEL_WIDTH = 402;
 
   /** The panel the wand opens: a phrase's fixes, its rewrite, Copy and Save. */
-  class CorrectPanel extends FloatingPanel {
+  class CorrectPanel extends AnswerPanel {
     /** @param {!PointerTracker} pointer Where the panel is anchored. */
     constructor(pointer) {
       super(CORRECT_PANEL_ID, pointer, PANEL_WIDTH);
-      // What the open panel is showing, or null when none is open:
+      // The state is
       //   {text, mode, correction, open: [fix index, ...], error, saved, saving, saveError}
       // Small enough to be a plain object rather than a view-model class -- unlike the lookup
       // panel it has no per-note bookkeeping to keep straight, just which explanations are
       // showing and where a save has got to.
-      /** @private {?Object} */
-      this._state = null;
-      // Which /check request the panel is waiting for. The phrase alone cannot say: the register
-      // toggle re-asks with the SAME text, so two answers for one phrase can be in flight at
-      // once and the slow one may land twenty seconds after the user moved on -- silently
-      // reverting the panel and flipping the toggle back under them. A number that only ever
-      // goes up settles it.
-      /** @private {number} */
-      this._request = 0;
-    }
-
-    /** @override */
-    _forget() {
-      this._state = null;
     }
 
     /**
      * Ask the background worker to correct a phrase and render the answer in the panel.
-     *
-     * Through the service worker, not from here: a page-context fetch to 127.0.0.1 carries an
-     * Origin header and the add-on refuses those, because this spends the user's LLM credits.
      *
      * @param {string} text The selected phrase.
      * @param {string} mode 'written', 'spoken', or '' for whatever Omnia is set to.
@@ -65,47 +48,23 @@
       // decides, and until it answers there is nothing truthful to light up, so the toggle shows
       // its default and is corrected by the answer.
       const asked = Correction.MODES.indexOf(mode) === -1 ? '' : mode;
-      const ticket = ++this._request;
       this._state = {
         text: phrase, mode: asked || 'written', correction: null, open: [], error: '', saved: '',
       };
       this._show(CorrectRenderer.pending(this._state.mode), false);
-      try {
-        chrome.runtime.sendMessage(
-          {type: 'omnia-check', text: phrase, mode: asked, refresh: !!refresh},
-          (response) => {
-            // Read BEFORE the guard: an unread lastError is what Chrome logs on the page's
-            // console as "Unchecked runtime.lastError", and bailing out is not a reason to leave
-            // one behind.
-            const failure = chrome.runtime.lastError;
-            // The panel this answer belongs to may be gone -- Escape, or a click outside it,
-            // while the check was in flight. Drawing now would BUILD one at wherever the pointer
-            // has since moved, resurrecting something the user dismissed.
-            //
-            // The ticket covers what the phrase cannot: a second request for the SAME phrase in
-            // the other register. Not the mode either, since the answer's own mode is adopted
-            // below -- only "is this still the request the panel is waiting for" is the question.
-            if (!this.isOpen() || !this._state || ticket !== this._request) {
-              return;
-            }
-            if (failure || !response || !response.ok) {
-              this._state.error =
-                ExtensionContext.failureText(failure) ||
-                (response && response.error) ||
-                'Unknown error.';
-              this._rerender();
-              return;
-            }
-            this._state.correction = response.result || {};
-            this._state.mode = Correction.modeOf(this._state.correction);
-            this._state.open = [];
-            this._rerender();
-          }
-        );
-      } catch (err) {
-        this._state.error = String(err);
-        this._rerender();
-      }
+      this._ask(
+        {type: 'omnia-check', text: phrase, mode: asked, refresh: !!refresh},
+        (result) => {
+          this._state.correction = result;
+          this._state.mode = Correction.modeOf(result);
+          this._state.open = [];
+          this._rerender();
+        },
+        (error) => {
+          this._state.error = error;
+          this._rerender();
+        }
+      );
     }
 
     /**
@@ -233,27 +192,7 @@
       if (!this._state || !this._state.correction) {
         return;
       }
-      const text = Correction.copyText(this._state.correction);
-      if (!text) {
-        return;
-      }
-      const done = (ok) => {
-        // Said ON the button rather than in a toast: it is the answer to pressing THAT control,
-        // and a toast for it would cover the sentence it just copied.
-        button.textContent = ok ? 'Copied' : 'Press ⌘C';
-        button.classList.toggle('done', ok);
-        if (!ok) {
-          this._selectCorrectedText();
-        }
-      };
-      try {
-        // A page can deny clipboard-write by permissions policy, and a document that is not
-        // focused rejects outright -- so the failure path SELECTS the sentence instead, leaving
-        // the user one keystroke away rather than with a button that silently did nothing.
-        navigator.clipboard.writeText(text).then(() => done(true), () => done(false));
-      } catch (_e) {
-        done(false);
-      }
+      this._copyText(button, Correction.copyText(this._state.correction), '.omnia-correct-text');
     }
 
     /**
@@ -288,10 +227,10 @@
       state.saveError = '';
       this._rerender(true);
 
-      // The ticket, captured at press time, exactly as `open` does — and for the reason `open`
-      // states: the phrase alone cannot tell two requests apart, and switching register re-asks
-      // about the SAME phrase. Comparing text let this answer stamp "Saved" onto the spoken
-      // state that replaced it, over a correction nobody saved.
+      // The ticket, captured at press time, as `_ask` does and for the same reason: the
+      // phrase alone cannot tell two requests apart, and switching register re-asks about the
+      // SAME phrase. Comparing text let this answer stamp "Saved" onto the spoken state that
+      // replaced it, over a correction nobody saved.
       const ticket = this._request;
 
       /**
@@ -343,28 +282,6 @@
         state.saving = false;
         state.saveError = String(err);
         this._rerender(true);
-      }
-    }
-
-    /**
-     * Select the corrected sentence in the panel, so ⌘C works when the clipboard API will not.
-     * @private
-     */
-    _selectCorrectedText() {
-      const host = document.getElementById(this.id);
-      const node = host && host.shadowRoot && host.shadowRoot.querySelector('.omnia-correct-text');
-      if (!node) {
-        return;
-      }
-      try {
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        const selection = (host.shadowRoot.getSelection && host.shadowRoot.getSelection()) ||
-          window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-      } catch (_e) {
-        // Not every engine lets a shadow root be selected; the sentence is still readable.
       }
     }
   }

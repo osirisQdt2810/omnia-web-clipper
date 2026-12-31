@@ -32,6 +32,12 @@ const tests = {
     );
   },
 
+  'the translate URL is the same service, a different path': () => {
+    assert.strictEqual(
+      new OmniaEndpoints('http://127.0.0.1:8766/').translate(), 'http://127.0.0.1:8766/translate'
+    );
+  },
+
   'the lookup URL names the client': () => {
     const url = new OmniaEndpoints('http://127.0.0.1:8766/').lookup('give up');
     assert.ok(

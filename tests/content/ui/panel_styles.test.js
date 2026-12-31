@@ -68,6 +68,23 @@ const tests = {
     }
   },
 
+  'the translation picker declares its own box, in both themes': () => {
+    const css = PanelStyles.TRANSLATION.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = baseRule(css, 'omnia-translate-into');
+    for (const property of ['font', 'background', 'border']) {
+      assert.ok(rule.indexOf(property) !== -1, 'the picker does not set `' + property + '`');
+    }
+    const dark = css.slice(css.lastIndexOf('prefers-color-scheme: dark'));
+    assert.ok(dark.indexOf('omnia-translate-into') !== -1);
+  },
+
+  'a translation keeps its line breaks, and scrolls inside the panel': () => {
+    const rule = baseRule(PanelStyles.TRANSLATION.replace(/\/\*[\s\S]*?\*\//g, ''),
+      'omnia-translate-text');
+    assert.ok(/white-space: pre-wrap/.test(rule));
+    assert.ok(/max-height/.test(rule) && /overflow-y: auto/.test(rule));
+  },
+
   'the dark theme restyles every bordered control': () => {
     // A control left out keeps its light border on a dark panel. `Save to Anki` was omitted.
     const css = panelCss();

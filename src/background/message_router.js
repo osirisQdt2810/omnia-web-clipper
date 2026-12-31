@@ -46,6 +46,7 @@
         'omnia-generate': (message) => this._generate(message),
         'omnia-check': (message) => this._check(message),
         'omnia-save-check': (message) => this._saveCheck(message),
+        'omnia-translate': (message) => this._translate(message),
         'omnia-gui-browse': (message) => this._guiBrowse(message),
         'omnia-capture': (message) => this._capture(message),
       };
@@ -175,6 +176,23 @@
         const client = new OmniaClient(await this._lookupBase());
         // No keep-alive: a save gives up after SAVE_TIMEOUT_MS (20 s), inside Chrome's 30 s.
         const result = await client.save(message.text, message.mode);
+        return {ok: true, result: result};
+      } catch (err) {
+        return {ok: false, error: messageOf(err)};
+      }
+    }
+
+    /**
+     * The Translate button. Like the check, it spends the user's LLM credits, and the error is
+     * already a sentence the user can act on (OmniaErrorMessages.translate).
+     * @private
+     */
+    async _translate(message) {
+      try {
+        const client = new OmniaClient(await this._lookupBase());
+        const result = await this._keepAlive.during(
+          () => client.translate(message.text, message.target, message.refresh)
+        );
         return {ok: true, result: result};
       } catch (err) {
         return {ok: false, error: messageOf(err)};

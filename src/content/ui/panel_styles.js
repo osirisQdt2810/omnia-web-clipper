@@ -282,7 +282,49 @@
     }
   `;
 
-  /** The two sheets: the shared panel shell, and the correction panel's layer on top of it. */
+  // The translation panel's own styles, layered on PANEL_CSS the same way; its buttons are the
+  // shell's `.action`. Indigo, against the lookup's blue and the correction's green.
+  const TRANSLATE_CSS = `
+    .omnia-panel.translate { width: 400px; box-sizing: border-box; }
+    .omnia-translate-head {
+      display: flex; align-items: center; gap: 8px;
+      background: linear-gradient(135deg, rgba(91,91,214,0.12), rgba(0,0,0,0));
+      border: 1px solid rgba(91,91,214,0.26); border-radius: 10px;
+      padding: 9px 11px; margin-bottom: 10px;
+    }
+    .omnia-translate-title { font-size: 15px; font-weight: 600; }
+    .omnia-translate-source {
+      min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-size: 11px; color: #6b727c;
+    }
+    .omnia-translate-into {
+      font: inherit; font-size: 12px; cursor: pointer;
+      margin-left: auto; max-width: 150px; flex: none;
+      background: #ffffff; color: inherit;
+      border: 1px solid #dfe3e8; border-radius: 7px; padding: 3px 4px;
+    }
+    .omnia-translate-into:hover { border-color: #5b5bd6; }
+    /* The text scrolls, not the panel, so the picker and Copy stay in reach. */
+    .omnia-translate-text {
+      max-height: 300px; overflow-y: auto;
+      padding: 0 2px; font-size: 14px; line-height: 1.6;
+      white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+    }
+    .omnia-translate-pending, .omnia-translate-error { margin: 0 2px; font-size: 13px; }
+    .omnia-translate-pending { display: flex; align-items: center; gap: 7px; color: #6b727c; }
+    .omnia-translate-error { color: #a35b00; line-height: 1.5; overflow-wrap: anywhere; }
+    .translate .action:hover, .translate .action.done { border-color: #5b5bd6; color: #5b5bd6; }
+    .translate .action.done { font-weight: 600; }
+    @media (prefers-color-scheme: dark) {
+      .omnia-translate-source, .omnia-translate-pending { color: #9aa1ac; }
+      .omnia-translate-into { background: #262a31; border-color: #363b44; }
+      .omnia-translate-error { color: #e0a24a; }
+      .omnia-translate-into:hover { border-color: #a3a3f5; }
+      .translate .action:hover, .translate .action.done { border-color: #a3a3f5; color: #a3a3f5; }
+    }
+  `;
+
+  /** The sheets: the shared panel shell, and each panel's layer on top of it. */
   class PanelStyles {
     /** @return {string} The panel shell, dark mode and spinner; the lookup panel's whole sheet. */
     static get BASE() {
@@ -292,6 +334,11 @@
     /** @return {string} The correction panel's own rules, layered over {@link BASE}. */
     static get CORRECTION() {
       return CORRECT_CSS;
+    }
+
+    /** @return {string} The translation panel's own rules, layered over {@link BASE}. */
+    static get TRANSLATION() {
+      return TRANSLATE_CSS;
     }
   }
 

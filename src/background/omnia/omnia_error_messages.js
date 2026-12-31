@@ -24,6 +24,10 @@
     'Omnia did not finish checking that phrase within 3 minutes. The model may be unreachable, ' +
     'or a self-hosted one may still be starting up — try again in a minute.';
 
+  const TRANSLATE_TIMED_OUT =
+    'Omnia did not finish this translation within 3 minutes. The model may be unreachable, ' +
+    'or a self-hosted one may still be starting up — try again in a minute.';
+
   const SAVE_TIMED_OUT =
     'Anki did not answer within 20 seconds. The correction may not have been saved — ' +
     'check the deck before saving it again.';
@@ -43,6 +47,11 @@
     /** @return {string} A /check outlived its budget (OmniaClient.CHECK_TIMEOUT_MS). */
     static get CHECK_TIMED_OUT() {
       return CHECK_TIMED_OUT;
+    }
+
+    /** @return {string} A /translate outlived its budget (OmniaClient.TRANSLATE_TIMEOUT_MS). */
+    static get TRANSLATE_TIMED_OUT() {
+      return TRANSLATE_TIMED_OUT;
     }
 
     /** @return {string} A /check/save outlived its budget (OmniaClient.SAVE_TIMEOUT_MS). */
@@ -196,6 +205,34 @@
         403: 'Reload the extension (or the page) and try again.',
         404: 'Update it (Tools → Add-ons → Check for Updates), then try again.',
       };
+      return OmniaErrorMessages._withRemedy(status, payload, fallbacks, remedies);
+    }
+
+    /**
+     * Turn a /translate HTTP failure into a sentence naming the remedy.
+     *
+     * Omnia's own sentence is shown as it is: nothing selected or too long (400), what the model
+     * said (502), Translate switched off (503).
+     *
+     * @param {number} status The HTTP status.
+     * @param {?Object=} payload The parsed error body ({error: "..."}), when there was one.
+     * @return {string} What went wrong and what to do about it.
+     */
+    static translate(status, payload) {
+      if (status === 404) {
+        // An Omnia older than Translate has no such route. Its body, when it sends one, only
+        // says "unknown endpoint".
+        return 'Update Omnia to translate (Tools → Add-ons → Check for Updates).';
+      }
+      const fallbacks = {
+        400: 'Omnia could not read the translation request (400).',
+        403:
+          'Omnia refused the request (403) because it did not come from this extension’s ' +
+          'background worker.',
+        502: 'Omnia could not translate that selection.',
+        503: 'Translate is switched off in Omnia.',
+      };
+      const remedies = {403: 'Reload the extension (or the page) and try again.'};
       return OmniaErrorMessages._withRemedy(status, payload, fallbacks, remedies);
     }
 

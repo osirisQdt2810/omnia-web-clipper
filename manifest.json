@@ -25,6 +25,7 @@
         "<all_urls>"
       ],
       "js": [
+        "src/shared/translate_languages.js",
         "src/content/ui/html.js",
         "src/content/lookup/view/lookup_messages.js",
         "src/content/lookup/view/lookup_panel_model.js",
@@ -34,6 +35,7 @@
         "src/content/lookup/view/lookup_renderer.js",
         "src/content/correct/view/correction.js",
         "src/content/correct/view/correct_renderer.js",
+        "src/content/translate/view/translate_renderer.js",
         "src/content/extension_context.js",
         "src/content/omnia_features.js",
         "src/content/clipper_flags.js",
@@ -45,12 +47,14 @@
         "src/content/ui/selection_pill.js",
         "src/content/ui/panel_styles.js",
         "src/content/ui/floating_panel.js",
+        "src/content/ui/answer_panel.js",
         "src/content/lookup/media/media_types.js",
         "src/content/lookup/media/media_fetcher.js",
         "src/content/lookup/media/audio_player.js",
         "src/content/lookup/media/media_buttons.js",
         "src/content/lookup/lookup_panel.js",
         "src/content/correct/correct_panel.js",
+        "src/content/translate/translate_panel.js",
         "src/content/content_script.js"
       ],
       "run_at": "document_idle"

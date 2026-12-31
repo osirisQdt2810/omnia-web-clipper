@@ -94,6 +94,8 @@ const test = (name, fn) => tests.push({name, fn});
 for (const [type, message, body] of [
   ['omnia-check', {type: 'omnia-check', text: 'what is the stages', mode: ''}, {rewritten: 'x'}],
   ['omnia-generate', {type: 'omnia-generate', noteId: 1, fields: ['Definition']}, {results: []}],
+  ['omnia-translate', {type: 'omnia-translate', text: 'a page', target: 'Vietnamese'},
+    {translation: 'x'}],
 ]) {
   test(`${type}: the worker keeps itself alive while the add-on is slow`, async () => {
     const w = worker();

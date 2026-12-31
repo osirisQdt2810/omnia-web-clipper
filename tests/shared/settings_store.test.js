@@ -45,6 +45,7 @@ const tests = {
     assert.strictEqual(settings.ankiConnectUrl, 'http://127.0.0.1:8765');
     assert.strictEqual(settings.lookupUrl, 'http://127.0.0.1:8766');
     assert.strictEqual(settings.enabled, true);
+    assert.strictEqual(settings.translateInto, 'Vietnamese');
     assert.strictEqual(settings.fieldMap.selection, 'Front');
   },
 

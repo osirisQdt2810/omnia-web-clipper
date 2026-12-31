@@ -32,10 +32,18 @@
     '<path d="M3 21 L13.5 10.5"></path><path d="M15.5 4V2"></path><path d="M15.5 14v-2"></path>' +
     '<path d="M19.5 8h2"></path><path d="M9.5 8h2"></path>' +
     '<path d="M18.3 11.3l1 1"></path><path d="M18.3 4.7l1-1"></path></svg>';
+  // A Latin letter beside a CJK-like character: one script turned into another.
+  const TRANSLATE_SVG =
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" ' +
+    'stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M2 5.5h11"></path><path d="M7.5 2.5v3"></path>' +
+    '<path d="M10.5 5.5C9.6 9.4 6.8 12.6 3 14.2"></path>' +
+    '<path d="M4.8 5.5C5.6 8.4 7.4 10.7 10 12.2"></path>' +
+    '<path d="M12 21.5L17 10l5 11.5"></path><path d="M13.8 17.6h6.4"></path></svg>';
 
   /**
-   * The "+" pill: Add to Anki, and -- with lookup on -- the magnifier and the wand; each only
-   * while Omnia's switch for it is on.
+   * The "+" pill: Add to Anki, and -- with lookup on -- the magnifier, the wand and Translate;
+   * each only while Omnia's switch for it is on.
    *
    * It holds the capture behind it, frozen at the moment the selection was made: clicking the
    * pill can clear the browser selection before anything reads it.
@@ -43,9 +51,10 @@
   class SelectionPill {
     /**
      * @param {!PointerTracker} pointer Where the pill is anchored.
-     * @param {!ClipperFlags} flags Which of the three buttons may show.
+     * @param {!ClipperFlags} flags Which of the buttons may show.
      * @param {{dismissPanels: function(), onAdd: function(?Object),
-     *          onLookup: function(!Object), onCorrect: function(string)}} hooks
+     *          onLookup: function(!Object), onCorrect: function(string),
+     *          onTranslate: function(string)}} hooks
      *     What a new pill closes, and what each button does.
      */
     constructor(pointer, flags, hooks) {
@@ -128,7 +137,8 @@
     }
 
     /**
-     * Build the pill for ``capture``: "+", the magnifier and the wand, each when its switch is on.
+     * Build the pill for ``capture``: "+", the magnifier, the wand and Translate, each when its
+     * switch is on.
      * @param {!Object} capture The capture payload behind the buttons.
      * @private
      */
@@ -201,6 +211,16 @@
         fix.innerHTML = CORRECT_SVG;
         arm(fix, () => this._hooks.onCorrect(capture.selection || ''));
         pill.appendChild(fix);
+      }
+
+      if (this._flags.translateAllowed()) {
+        const translate = SelectionPill._circleButton(
+          '', '#5b5bd6', 'Translate this selection (Omnia)'
+        );
+        translate.setAttribute('aria-label', 'Translate this selection with Omnia');
+        translate.innerHTML = TRANSLATE_SVG;
+        arm(translate, () => this._hooks.onTranslate(capture.selectionLines || ''));
+        pill.appendChild(translate);
       }
 
       if (!pill.children.length) {

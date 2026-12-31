@@ -154,6 +154,24 @@ const tests = {
     assert.ok(OmniaErrorMessages.check(418, null).includes('418'));
   },
 
+  // -- /translate ------------------------------------------------------------------------------
+  'an Omnia without Translate says to update, whatever its body says': () => {
+    for (const payload of [null, {error: 'unknown endpoint'}]) {
+      const message = OmniaErrorMessages.translate(404, payload);
+      assert.ok(/^Update Omnia to translate/.test(message), message);
+      assert.ok(!/unknown endpoint/.test(message), message);
+    }
+  },
+
+  'the other translate failures are Omnia s own sentence, as it is': () => {
+    for (const status of [400, 502, 503]) {
+      assert.strictEqual(OmniaErrorMessages.translate(status, {error: 'What Omnia said'}),
+        'What Omnia said');
+      assert.ok(OmniaErrorMessages.translate(status, null), status + ' has no fallback');
+    }
+    assert.ok(/switched off/.test(OmniaErrorMessages.translate(503, null)));
+  },
+
   // -- /check/save -----------------------------------------------------------------------------
   'a save Omnia could not do says so in Omnia s words, and only once': () => {
     // Omnia's 503 sentence is the accurate half (off, or busy?), so it wins over the fallback;
